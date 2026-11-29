@@ -2,7 +2,7 @@
 // cobros en espera de aprobación e historial de cada cliente.
 import { useState, useEffect } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
-import { TODAY, PLAN, METODOS, METODO_MONEDA, CANALES, SOLICITUD, cupo, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto } from "./util.js";
+import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto } from "./util.js";
 import { findGuest } from "../lib/api.js";
 
 // Código de reserva CM-XXXXXX: la llave del huésped para todo lo demás (0017).
@@ -329,7 +329,6 @@ export function PaidSheet({ date }) {
         <div className="row"><label className="k" htmlFor="rpPet">Viene con mascota</label><Switch id="rpPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
         <div className="row"><label className="k" htmlFor="rpTot">Total de la estadía</label><span className="pre">$</span><input id="rpTot" style={anchoMonto(Q.locked ? String(tot) : f.total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : f.total} disabled={Q.locked} onChange={e => set("total", e.target.value)} /></div>
       </div></section>
-    <section className="sec"><div className="sec-h">Por dónde llegó</div><Chips value={f.channel} onChange={v => set("channel", v)} label="Canal" options={CANALES.map(c => [c, c])} /></section>
     {Q.view}{P.summary}{P.fields}
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
     <Err msg={err} />
