@@ -133,7 +133,8 @@ const real = {
     // Cotizaciones con código (0017). Aparte, por si la migración aún no se corrió.
     const qt = await supabase.from("cotizaciones").select("*").order("creada", { ascending: false }).limit(500);
     S.quotes = qt.error ? [] : qt.data.map(q => ({ id: q.id, code: q.codigo, name: q.nombre, in: q.llegada, out: q.salida, nights: q.noches, people: q.personas,
-      totals: q.totales || {}, until: q.vence, res: q.reserva_id, by: q.creado_por, at: ms(q.creada) }));
+      totals: q.totales || {}, until: q.vence, res: q.reserva_id, by: q.creado_por, at: ms(q.creada),
+      babies: q.bebes || 0, notes: q.notas ?? null, detail: q.detalle || [], basedOn: q.basada_en || null }));
     // Código de reserva CM-XXXXXX (0017). Aparte, para que el panel siga andando si la migración aún no se corrió.
     const lo = await supabase.from("reservas").select("id,localizador,cotizacion_id");
     if (!lo.error) { const m = {}; lo.data.forEach(x => { m[x.id] = x; }); S.reservas.forEach(r => { r.loc = m[r.id]?.localizador || ""; r.quoteId = m[r.id]?.cotizacion_id || null; }); }

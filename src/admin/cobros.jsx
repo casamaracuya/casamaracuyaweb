@@ -1,8 +1,8 @@
 // Cobros (migración 0017): código de reserva, pago con comprobante, cotización con código,
 // cobros en espera de aprobación e historial de cada cliente.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
-import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto } from "./util.js";
+import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
 import { findGuest } from "../lib/api.js";
 
 // Código de reserva CM-XXXXXX: la llave del huésped para todo lo demás (0017).
@@ -35,7 +35,6 @@ export function PayRow({ p }) {
 // Campos del pago (método, monto, Bs. con tasa, referencia o efectivo, comprobante). Los usan
 // «Registrar pago» y «Reserva pagada». tot: total de la estadía; before: lo ya pagado.
 // La cotización: el código trae lo que se cobra. ctx: { plan, in, out, quoteId } de la reserva.
-const normCot = c => { const x = c.toUpperCase().replace(/[^A-Z0-9]/g, ""); return x ? (x.startsWith("COT") ? `COT-${x.slice(3)}` : `COT-${x}`) : ""; };
 function useQuote(ctx, totIn, after) {
   const { S } = useMC();
   const linked = ctx.quoteId && (S.quotes || []).find(q => q.id === ctx.quoteId);
@@ -47,7 +46,7 @@ function useQuote(ctx, totIn, after) {
   const tot = ok && qTotal ? qTotal : totIn;
   const diffs = [];
   if (!code.trim()) diffs.push("No tiene cotización");
-  else if (!q) diffs.push(`No encuentro la cotización ${normCot(code)}`);
+  else if (!q) diffs.push(cotCorto(code).length < 4 ? "Al código le faltan caracteres: son 4, después de COT-" : `No encuentro la cotización ${normCot(code)}`);
   else {
     if (q.until < TODAY && q.id !== ctx.quoteId) diffs.push(`La cotización venció el ${fdate(q.until)}`);
     if (q.in && (q.in !== ctx.in || q.out !== ctx.out)) diffs.push(`La cotización es del ${frange(q.in, q.out)}`);
@@ -59,7 +58,7 @@ function useQuote(ctx, totIn, after) {
   // El aviso sale cuando ya hay algo que comparar (código, total o monto), no con el formulario vacío.
   const show = diffs.length > 0 && (!!code.trim() || totIn > 0 || after > 0);
   const view = <section className="sec"><div className="sec-h">Cotización</div>
-    <div className="group"><div className="row"><label className="k" htmlFor="payCot">Código</label><input id="payCot" className="field-in" value={code} onChange={e => { setCode(e.target.value); setOk(false); }} placeholder="Ej.: COT-48K2" autoComplete="off" autoCapitalize="characters" style={{ textTransform: "uppercase" }} /></div></div>
+    <div className="group"><div className="row"><label className="k" htmlFor="payCot">Código</label><span className="pre">COT-</span><input id="payCot" className="field-in cot-in" value={cotCorto(code)} onChange={e => { setCode(cotCorto(e.target.value)); setOk(false); }} placeholder="48K2" maxLength={12} autoCapitalize="characters" spellCheck={false} autoComplete="off" autoCapitalize="characters" style={{ textTransform: "uppercase" }} /></div></div>
     {q && qTotal != null && <div className={`quote ${ok ? "ok" : ""}`}>
       <div className="q-h"><b>{q.code}</b><span>{q.name} · {q.in ? frange(q.in, q.out) : `${q.nights} noches`}{q.people ? ` · ${q.people} personas` : ""} · vence {fdate(q.until)}</span></div>
       <div className="q-t"><span>Se cobra · {PLAN[ctx.plan]?.short}</span><b>{money(qTotal)}</b></div>
@@ -72,7 +71,7 @@ function useQuote(ctx, totIn, after) {
       <textarea id="payWhy" className="field-full" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: precio especial acordado por teléfono" />
       <p className="q-f">El pago queda en espera hasta que Administración lo apruebe.</p></div>}
   </section>;
-  return { view, tot, diffs, show, reason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
+  return { view, q, tot, diffs, show, reason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
 }
 
 function usePay(tot, before, opens) {
@@ -290,6 +289,13 @@ export function PaidSheet({ date }) {
   const P = usePay(tot, 0, true);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
+  // Al poner el código de una cotización se llena lo que ella ya sabe: nombre, fechas, personas, bebés y el plan (si trae uno solo).
+  const filled = useRef(null);
+  useEffect(() => { const q = Q.q; if (!q || filled.current === q.id) return; filled.current = q.id;
+    const planes = Object.keys(q.totals || {});
+    setF(x => ({ ...x, name: x.name.trim() ? x.name : q.name, ...(q.in ? { in: q.in, out: q.out } : {}), ...(q.people ? { people: q.people } : {}),
+      babies: q.babies || 0, ...(planes.length === 1 ? { plan: planes[0] } : {}) }));
+    toast(planes.length > 1 ? `Datos de ${q.code} listos. Elige Esencial o Plena` : `Datos de ${q.code} listos`); }, [Q.q]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async e => {
     e.preventDefault(); setErr("");
     if (!f.name.trim() && !kg) return setErr("Escribe el nombre del cliente.");
@@ -312,6 +318,8 @@ export function PaidSheet({ date }) {
   };
   return <form className="form" onSubmit={submit}>
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y pagó el 100 %. Al guardar, la reserva queda confirmada con su código CM- y el cliente recibe el correo. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
+    {Q.view}
+    <p className="sec-f">¿Tiene cotización? Escribe el código y se llenan solos el nombre, las fechas, las personas y el total.</p>
     <section className="sec"><div className="sec-h">Cliente</div><div className="group">
       <div className="row"><label className="k" htmlFor="rpName">Nombre</label><input id="rpName" className="field-in" placeholder="Nombre y apellido" value={f.name} onChange={e => set("name", e.target.value)} autoComplete="off" /></div>
       <div className="row"><label className="k" htmlFor="rpPhone">WhatsApp</label><input id="rpPhone" className="field-in" placeholder="+58 …" inputMode="tel" value={f.phone} onChange={e => set("phone", e.target.value)} autoComplete="off" /></div>
@@ -331,7 +339,7 @@ export function PaidSheet({ date }) {
         <div className="row"><label className="k" htmlFor="rpPet">Viene con mascota</label><Switch id="rpPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
         <div className="row"><label className="k" htmlFor="rpTot">Total de la estadía</label><span className="pre">$</span><input id="rpTot" style={anchoMonto(Q.locked ? String(tot) : f.total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : f.total} disabled={Q.locked} onChange={e => set("total", e.target.value)} /></div>
       </div></section>
-    {Q.view}{P.summary}{P.fields}
+    {P.summary}{P.fields}
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : "Confirmar la reserva pagada"}</button></div>
