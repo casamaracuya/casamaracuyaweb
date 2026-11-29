@@ -51,6 +51,8 @@ function useQuote(ctx, totIn, after) {
   else {
     if (q.until < TODAY && q.id !== ctx.quoteId) diffs.push(`La cotización venció el ${fdate(q.until)}`);
     if (q.in && (q.in !== ctx.in || q.out !== ctx.out)) diffs.push(`La cotización es del ${frange(q.in, q.out)}`);
+    // 0025: una cotización para 6 no sirve para cobrarle a un grupo de 8 (las viejas sin personas no se comparan).
+    if (q.people && ctx.people && q.people !== ctx.people) diffs.push(`La cotización es para ${q.people} personas y la reserva para ${ctx.people}`);
     if (qTotal == null) diffs.push(`La cotización no incluye el plan ${PLAN[ctx.plan]?.short || ctx.plan}`);
     else { if (tot > 0 && tot !== qTotal) diffs.push(`El total cotizado es ${money(qTotal)}`); if (after > qTotal) diffs.push(`Con este pago se cobraría ${money(after)}, más que los ${money(qTotal)} cotizados`); }
   }
@@ -234,7 +236,7 @@ export function PaySheet({ id }) {
   const [concept, setConcept] = useState(r.concept || `${nights(r)} noches · ${PLAN[r.plan].name} · ${r.people} personas`);
   const totIn = total === "" ? NaN : Number(String(total).replace(",", "."));
   const [afterAmt, setAfterAmt] = useState(r.paid || 0);
-  const Q = useQuote({ plan: r.plan, in: r.in, out: r.out, quoteId: r.quoteId }, totIn, afterAmt);
+  const Q = useQuote({ plan: r.plan, in: r.in, out: r.out, people: r.people, quoteId: r.quoteId }, totIn, afterAmt);
   const tot = Q.tot;
   const P = usePay(tot, r.paid || 0, ["nueva","conversacion","pre"].includes(r.state));
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
@@ -283,7 +285,7 @@ export function PaidSheet({ date }) {
   const n = f.in && f.out && f.out > f.in ? diff(f.in, f.out) : 0;
   const totIn = f.total === "" ? NaN : Number(String(f.total).replace(",", "."));
   const [afterAmt, setAfterAmt] = useState(0);
-  const Q = useQuote({ plan: f.plan, in: f.in, out: f.out, quoteId: null }, totIn, afterAmt);
+  const Q = useQuote({ plan: f.plan, in: f.in, out: f.out, people: f.people, quoteId: null }, totIn, afterAmt);
   const tot = Q.tot;
   const P = usePay(tot, 0, true);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
