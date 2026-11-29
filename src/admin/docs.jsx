@@ -286,8 +286,9 @@ export function buildBudget(f, S) {
     aside: fechas ? `${noches} · ${A.getFullYear()}` : noches, fechas, falta: rows.some(r => paquetes.some(p => r.vals[p] == null)) };
 }
 
-// El borrador se conserva mientras el panel está abierto, aunque se cierre la hoja.
-let draft = null;
+// Al cerrar el presupuesto se borra lo escrito. Solo se guarda si se sale a revisar Tarifas,
+// para volver y seguir donde iba.
+let draft = null, seguir = false;
 const blank = () => ({ nombre: "", modo: "fechas", in: addDays(TODAY, 14), out: addDays(TODAY, 18), noches: 4, personas: 0, bebes: 0, paq: "ambos", precios: {}, notas: null, base: null });
 
 export function BudgetSheet({ res }) {
@@ -312,6 +313,7 @@ export function BudgetSheet({ res }) {
     return draft || blank();
   });
   useEffect(() => { draft = f; }, [f]);
+  useEffect(() => () => { if (!seguir) draft = null; seguir = false; }, []);
   const holder = useRef();
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const b0 = buildBudget(f, S);
@@ -388,7 +390,7 @@ export function BudgetSheet({ res }) {
         <div className={`bud-row ${both ? "both" : ""}`} style={{ borderTop: "1.5px solid var(--line2)" }}><span className="d">Total</span>{b.paquetes.map(p => <span key={p} style={{ textAlign: "right", fontWeight: 800, paddingRight: 10 }}>${fmtN(b.totals[p])}</span>)}</div>
       </div>
       <p className="sec-f">{b.fechas ? "Salen solas de Más › Tarifas: precio de semana o de fin de semana según la noche (en temporada alta, todas a fin de semana), más cada persona adicional desde la 7.ª. Puedes cambiar cualquiera." : "Escribe el precio de cada noche o usa «Mismo precio»."}</p>
-      {verTarifas ? <button type="button" className="btn small plain press" style={{ marginTop: 8 }} onClick={() => { closeSheet(); nav("/admin/tarifas"); }}><Icon n="tarifas" c="s" />Ver o cambiar las tarifas</button>
+      {verTarifas ? <button type="button" className="btn small plain press" style={{ marginTop: 8 }} onClick={() => { seguir = true; closeSheet(); nav("/admin/tarifas"); toast("Lo que llevabas del presupuesto queda guardado: ábrelo otra vez al volver"); }}><Icon n="tarifas" c="s" />Ver o cambiar las tarifas</button>
         : <p className="sec-f">Las tarifas las cambia la Directora en Más › Tarifas.</p>}
     </section>
     <section className="sec"><div className="sec-h">Notas {f.notas != null && <button type="button" onClick={() => set("notas", null)}>Restaurar</button>}</div>
