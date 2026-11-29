@@ -114,7 +114,8 @@ export const horasDesde = t => t ? (Date.now() - t) / 36e5 : 0;
 // Lo último que pasó con la solicitud: su nota más reciente o, si no hay, cuándo llegó.
 export const ultimaActividad = (S, r) => Math.max(r.created || 0, ...(S.notes || []).filter(n => n.res === r.id).map(n => n.at || 0));
 // Una solicitud cuya llegada ya pasó no se responde ni se sigue: va al archivo (0019 la archiva sola en la base).
-export const pasada = r => SOLICITUD.includes(r.state) && r.in < TODAY;
+// Si ya abonó algo, no se archiva sola: hay plata de por medio y alguien tiene que decidir (Hoy la avisa).
+export const pasada = r => SOLICITUD.includes(r.state) && r.in < TODAY && !(r.paid > 0);
 // Portal «Mi reserva» (0020): lo que Recepción no puede olvidar de cada reserva pagada que viene.
 //   «enviar»: pagó y todavía no se le envió el acceso.
 //   «ficha»:  se le envió, faltan 3 días o menos para llegar y no ha firmado la ficha.
