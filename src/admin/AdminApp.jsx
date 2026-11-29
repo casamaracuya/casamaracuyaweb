@@ -155,7 +155,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
       </div>
       {tour && <Tour uid={me?.id || "anon"} role={role} name={me?.name} onClose={() => setTour(false)} />}
       <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={closeSheet} />
-      <section className={`sheet ${sheetOpen ? "open" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <section className={`sheet ${sheetOpen ? "open" : ""} ${sheet?.type === "budget" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div className="grabber" aria-hidden="true" />
         <div className="sheet-bar"><div className="l"><button onClick={closeSheet}>Cerrar</button></div><h2 id="sheetTitle">{sheetDef ? (typeof sheetDef[0] === "function" ? sheetDef[0](sheet.props || {}, S) : sheetDef[0]) : ""}</h2><div className="r" /></div>
         <div className="sheet-body">{sheetDef && (() => { const C = sheetDef[1]; return <C key={sheet.k} {...sheet.props} />; })()}</div>
