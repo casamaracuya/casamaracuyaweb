@@ -287,7 +287,7 @@ export function BudgetSheet({ res }) {
     <button type="button" onClick={() => set(k, Math.max(min, f[k] - 1))} aria-label={`${label}: uno menos`}>−</button><output>{fmt(f[k])}</output>
     <button type="button" onClick={() => set(k, Math.min(max, f[k] + 1))} aria-label={`${label}: uno más`}>+</button></div>;
 
-  return <div className="form">
+  return <div className="form"><div className="doc-split"><div className="doc-form">
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Llena los datos y descarga el PDF para enviarlo por WhatsApp o correo.</p>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="bdName">Preparado para</label><input id="bdName" className="field-in" placeholder="Nombre del cliente" value={f.nombre} onChange={e => set("nombre", e.target.value)} autoComplete="off" /></div>
@@ -327,17 +327,20 @@ export function BudgetSheet({ res }) {
         <textarea id="bdNotes" className="field-full" rows={4} value={f.notas ?? b.auto.join("\n")} onChange={e => set("notas", e.target.value)} /></div></div>
       <p className="sec-f">Una nota por línea. Se escriben solas con los datos de arriba hasta que las cambies.</p>
     </section>
+    <div className="btns">
+      <button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button>
+      <button type="button" className="btn plain press" onClick={() => { setF(blank()); toast("Presupuesto en blanco"); }}>Empezar uno nuevo</button>
+    </div>
+    </div>
+    <div className="doc-prev">
     <section className="sec"><div className="sec-h">Así queda</div>
       <Sheets P={P} holder={holder} overMsg="Una nota es más larga que una hoja: divídela en varias líneas." />
       {b.falta && <div className="note"><Icon n="alert" c="s" w="f" /><span>Hay noches sin precio: salen con una raya.</span></div>}
       {b.codigo && <div className="note"><Icon n="check" c="s" w="b" /><span>Cotización <b>{b.codigo}</b> guardada. Vale hasta el {longDate(b.vence)}. Al cobrar, escribe este código y el panel trae lo que se cobra.</span></div>}
       {canPay && !b.codigo && <p className="sec-f">Al descargar, la cotización se guarda con un código que va impreso en el PDF y vale 7 días.</p>}
     </section>
-    <div className="btns">
-      <button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button>
-      <button type="button" className="btn plain press" onClick={() => { setF(blank()); toast("Presupuesto en blanco"); }}>Empezar uno nuevo</button>
     </div>
-  </div>;
+  </div></div>;
 }
 
 /* =================== Menú =================== */
