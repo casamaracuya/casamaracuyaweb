@@ -80,6 +80,11 @@ export function Hoy() {
   if (see(["direccion","recepcion","admin","limpieza","operaciones","calidad"])) act.filter(r => r.state === "casa" && r.out === TODAY).forEach(r => al.push({ i: "out", c: "var(--s-casa-bg)", k: "var(--s-casa-ink)", t: `Hoy sale ${G(r.g).name}`, s: "Cerrar la cuenta y revisar la casa", on: res(r.id) }));
   if (see(["cocina"])) act.filter(r => ["confirmada","pre"].includes(r.state) && diff(TODAY, r.in) >= 0 && diff(TODAY, r.in) <= 7).forEach(r => { const g = G(r.g); al.push({ i: "chef", c: "var(--r-cocina)", k: "var(--r-cocina-ink)", t: `Ficha de cocina: ${g.name}`, s: `Llegan ${rel(r.in)} · ${r.people} pers.${(g.allergies || [])[0] ? " · Alergia: " + g.allergies[0] : ""}`, to: "cocina" }); });
   if (see(["mantenimiento","direccion","operaciones"])) S.tasks.filter(t => t.damage && !t.done).forEach(t => al.push({ i: "camera", c: "var(--danger-bg)", k: "var(--danger)", t: `Daño: ${t.title}`, s: `Reportado ${rel(t.due)}`, to: "tareas" }));
+  // La casa tiene que estar lista para el grupo que llega hoy o mañana (0027 la deja sucia al despedir al anterior).
+  if (see(["direccion","operaciones","limpieza","calidad","servicio","mantenimiento"])) act.filter(r => r.state === "confirmada" && (r.in === TODAY || r.in === addDays(TODAY, 1))).forEach(r => {
+    const hab = S.rooms.filter(x => !["lista","revisada"].includes(x.state)).length, fuera = S.outside.filter(o => !o.ok).length;
+    if (hab || fuera) al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `La casa no está lista: ${G(r.g).name} llega ${rel(r.in)}`,
+      s: [hab && `${hab} ${hab === 1 ? "espacio" : "espacios"} sin limpiar`, fuera && `${fuera} ${fuera === 1 ? "pendiente" : "pendientes"} afuera`].filter(Boolean).join(" · "), to: "casa" }); });
   // Cumpleaños: de los huéspedes y sus acompañantes en los próximos 14 días, o durante una estadía próxima.
   if (see(["direccion","recepcion","cocina","servicio","calidad"])) {
     const seen = new Set();
@@ -294,15 +299,24 @@ export function Cocina() {
   }
   const list = S.reservas.filter(r => HOLDS.includes(r.state) && r.out >= TODAY).sort((a, b) => a.in < b.in ? -1 : 1);
   return <>
-    <Head title="Cocina" lead="Cada ficha llega 7 días antes. Arma el menú según el plan y cuida las alergias." />{segs}
+    <Head title="Cocina" lead="Las próximas estadías en orden de llegada. Arma el menú según el plan y cuida las alergias: lo que el cliente pone en su ficha aparece aquí solo." />{segs}
     <div className="sec">{list.length ? list.map(r => { const g = S.guests[r.g] || {}; const d = parse(r.in); return (
       <article key={r.id} className="kcard card">
-        <div className="kdate"><span className="dbox"><b>{d.getDate()}</b><span>{MES[d.getMonth()]}</span></span><div style={{ flex: 1, minWidth: 0 }}><h3>{g.name}</h3><div style={{ color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>{r.state === "casa" ? "En casa ahora" : `Llegan ${rel(r.in)}`} · {nights(r)} noches · {r.people} personas</div></div><Pill s={r.state} /></div>
+        <div className="kdate"><span className="dbox"><b>{d.getDate()}</b><span>{MES[d.getMonth()]}</span></span><div style={{ flex: 1, minWidth: 0 }}><h3>{g.name}</h3><div style={{ color: "var(--ink2)", fontSize: 14, fontWeight: 600 }}>{r.state === "casa" ? "En casa ahora" : `Llegan ${rel(r.in)}`} · {nights(r)} noches · {r.people} personas{r.ficha?.kids ? ` (${r.ficha.kids} ${r.ficha.kids === 1 ? "niño" : "niños"})` : ""}{r.babies ? ` + ${r.babies} ${r.babies === 1 ? "bebé" : "bebés"}` : ""}</div></div><Pill s={r.state} /></div>
+        {r.state === "pre" && <div className="note" style={{ margin: 0 }}><Icon n="clock" c="s" w="f" /><span>Apartada, todavía sin pagar: no compres para esta estadía hasta que se confirme.</span></div>}
         <div className="tags"><span className="tag good">{PLAN[r.plan].name}</span>{PLAN[r.plan].meals.map(x => <span key={x} className="tag">{x}</span>)}</div>
         {(g.allergies || []).length > 0 && <div className="note" style={{ margin: 0, background: "var(--danger-bg)", color: "var(--danger)" }}><Icon n="alert" c="s" w="f" /><span><b>Alergias:</b> {g.allergies.join(", ")}</span></div>}
         {(() => { const bd = birthdaysIn(g, r.in, r.out); const cal = (g.companions || []).filter(c => c.allergies); const no = g.dislikes || [];
           return (bd.length > 0 || cal.length > 0 || no.length > 0) && <div className="tags">{bd.length > 0 && <span className="tag gold"><Icon n="gift" c="xs" w="f" />Cumpleaños: {bd.join(", ")}</span>}{cal.map(c => <span key={c.id} className="tag warn"><Icon n="alert" c="xs" w="f" />{c.name}: {c.allergies}</span>)}{no.map(x => <span key={x} className="tag">No: {x}</span>)}</div>; })()}
         {((g.likes || []).length > 0 || g.celebra || g.kite) && <div className="tags">{g.celebra && <span className="tag gold"><Icon n="gift" c="xs" w="f" />{g.celebra}</span>}{g.kite && <span className="tag"><Icon n="wind" c="xs" />Vienen a hacer kite</span>}{(g.likes || []).map(x => <span key={x} className="tag">{x}</span>)}</div>}
+        {(() => { const f = r.ficha || {}; const t = [];
+          if (f.arrival) t.push(<span key="h" className="tag"><Icon n="clock" c="xs" />Llegan a las {f.arrival}</span>);
+          if (f.reason) t.push(<span key="m" className="tag gold"><Icon n="gift" c="xs" w="f" />{f.reason}</span>);
+          if (f.needs) t.push(<span key="r" className="tag warn"><Icon n="alert" c="xs" w="f" />Piden: {f.needs}</span>);
+          if (f.drinks) t.push(<span key="b" className="tag">Bebidas: {f.drinks}</span>);
+          if (r.babies) t.push(<span key="bb" className="tag">{r.babies === 1 ? "1 bebé" : `${r.babies} bebés`} menor de 3 años</span>);
+          return <>{t.length > 0 && <div className="tags">{t}</div>}
+            {r.state !== "casa" && !f.signed && <p className="sec-f" style={{ margin: 0 }}>{f.filled ? "La ficha está a medias." : "Aún no llenan la ficha."} Las alergias y preferencias pueden cambiar cuando la completen.</p>}</>; })()}
         <label htmlFor={`menu-${r.id}`} className="lbl">Menú de la estadía</label>
         <MenuBox id={r.id} initial={S.menus[r.id]} />
       </article>); }) : <div className="group"><Empty icon="cocina">No hay estadías próximas.</Empty></div>}</div>
