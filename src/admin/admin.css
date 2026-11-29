@@ -225,7 +225,7 @@ button.row:active,a.row:active{background:var(--fill)}
 .sheet{position:fixed;z-index:80;left:0;right:0;bottom:0;max-height:calc(100% - 22px - env(safe-area-inset-top,0px));display:flex;flex-direction:column;background:var(--bg);border-radius:28px 28px 0 0;box-shadow:var(--shadow);transform:translateY(105%);transition:transform .55s var(--ease);visibility:hidden}
 .sheet.open{transform:none;visibility:visible}
 @media (min-width:900px){
-  .sheet{left:50%;right:auto;width:680px;margin-left:-340px;top:5vh;bottom:auto;max-height:90vh;border-radius:28px;transform:translateY(26px) scale(.98);opacity:0;transition:transform .45s var(--ease),opacity .25s}
+  .sheet{left:calc(268px + (100vw - 268px) / 2);right:auto;width:min(680px, calc(100vw - 268px - 32px));margin-left:calc(min(680px, calc(100vw - 268px - 32px)) / -2);top:5vh;bottom:auto;max-height:90vh;border-radius:28px;transform:translateY(26px) scale(.98);opacity:0;transition:transform .45s var(--ease),opacity .25s}
   .sheet.open{transform:none;opacity:1}
 }
 /* Presupuesto: en el computador, formulario a la izquierda y el PDF en vivo a la derecha. */
@@ -234,13 +234,15 @@ button.row:active,a.row:active{background:var(--fill)}
 .doc-split>.doc-form>.btns{order:3}
 .doc-split>.doc-prev{order:2}
 @media (min-width:1100px){
-  .sheet.wide{width:min(1200px,94vw);margin-left:calc(min(1200px,94vw) / -2)}
-  .doc-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+  /* Centrada en la parte de la derecha (sin contar el menú de 268 px) y del ancho justo: formulario + hoja. */
+  .sheet.wide{--w:min(calc(100vw - 268px - 48px), calc(560px + 32px + (90vh - 190px) * .707 + 56px));width:var(--w);left:calc(268px + (100vw - 268px) / 2);margin-left:calc(var(--w) / -2)}
+  .doc-split{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:start}
   .doc-split>.doc-form{display:block}
   .doc-split>.doc-prev{position:sticky;top:0;max-height:calc(90vh - 90px);overflow:auto;padding:0 6px 12px;margin:0 -6px}
   .doc-split>.doc-prev>.sec:first-child{margin-top:24px}
   /* Cada hoja cabe entera a la vista, como «ajustar a la página» de un lector de PDF. */
-  .doc-split>.doc-prev .a4-stack{width:min(100%, calc((90vh - 190px) * .707));margin:0 auto}
+  .doc-split>.doc-prev{width:min(calc((90vh - 190px) * .707 + 12px), 46vw)}
+  .doc-split>.doc-prev .a4-stack{width:100%;margin:0}
 }
 .grabber{width:40px;height:5px;border-radius:9px;background:var(--line2);margin:8px auto 0;flex:none}
 .sheet-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:4px 10px 4px;flex:none}
