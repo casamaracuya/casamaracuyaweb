@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
-import { TODAY, MES, MESL, DIA, DIAL, PLAN, parse, addDays, diff, season, rateKind, rateKey, can, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { TODAY, MES, MESL, DIA, DIAL, PLAN, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, BASE_GUESTS, MIN_ALTA } from "./util.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
 // Siguen las plantillas aprobadas (A4, marco doble, sol en el horizonte).
@@ -219,15 +219,16 @@ export function buildBudget(f, S) {
   const boxes = fechas
     ? [{ k: "Llegada", v: `${cap(DIA[A.getDay()])} ${A.getDate()} ${MES[A.getMonth()]}`, s: "Check-in 3:00 pm" }, { k: "Salida", v: `${cap(DIA[B.getDay()])} ${B.getDate()} ${MES[B.getMonth()]}`, s: "Check-out 11:00 am" }]
     : [{ k: "Estadía", v: noches }, { k: "Check-in", v: "3:00 pm" }, { k: "Check-out", v: "11:00 am" }];
-  if (f.personas > 0) boxes.push({ k: "Huéspedes", v: `${f.personas} ${f.personas === 1 ? "persona" : "personas"}` });
-  const grupo = f.personas > 0 ? ` para el grupo completo de ${f.personas} ${f.personas === 1 ? "persona" : "personas"}` : "";
+  const bebes = f.bebes || 0, conBebes = bebes ? ` + ${bebes} ${bebes === 1 ? "bebé" : "bebés"}` : "";
+  if (f.personas > 0) boxes.push({ k: "Huéspedes", v: `${f.personas} ${f.personas === 1 ? "persona" : "personas"}${conBebes}`, s: bebes ? "Bebés sin costo" : "" });
+  const grupo = f.personas > 0 ? ` para el grupo completo de ${f.personas} ${f.personas === 1 ? "persona" : "personas"}${conBebes}` : "";
   const auto = [
     paquetes.length > 1 ? `Tarifas por noche${grupo || " de cada paquete"}, expresadas en dólares estadounidenses.` : `Tarifa por noche de la Experiencia ${PLAN[paquetes[0]].short}${grupo}, expresada en dólares estadounidenses.`,
     fechas ? `Estadía de ${noches}: check-in el ${DIAL[A.getDay()]} ${A.getDate()} de ${MESL[A.getMonth()]} a las 3:00 pm y check-out el ${DIAL[B.getDay()]} ${B.getDate()} de ${MESL[B.getMonth()]} de ${B.getFullYear()} a las 11:00 am.`
       : `Estadía de ${noches} con check-in a las 3:00 pm y check-out a las 11:00 am.`,
     ...(f.personas > BASE_GUESTS ? [`Incluye el precio base hasta ${BASE_GUESTS} personas y ${f.personas - BASE_GUESTS} ${f.personas - BASE_GUESTS === 1 ? "persona adicional" : "personas adicionales"}.`] : []),
     ...(fechas && keys.some(k => season(k) === "alta") ? [`Temporada alta: estadía mínima de ${MIN_ALTA} noches, todas a precio weekend.`] : []),
-    "Niños de 0 a 3 años: cortesía (máximo 2 por reserva, compartiendo cama con sus padres).",
+    "Hasta 2 bebés menores de 3 años entran sin pagar, compartiendo cama con sus padres. Del tercero en adelante cuentan como una persona más.",
     "La reserva se confirma con el pago acordado."
   ];
   const notas = f.notas == null ? auto : f.notas.split("\n").map(s => s.trim()).filter(Boolean);
@@ -237,7 +238,7 @@ export function buildBudget(f, S) {
 
 // El borrador se conserva mientras el panel está abierto, aunque se cierre la hoja.
 let draft = null;
-const blank = () => ({ nombre: "", modo: "fechas", in: addDays(TODAY, 14), out: addDays(TODAY, 18), noches: 4, personas: 0, paq: "ambos", precios: {}, notas: null });
+const blank = () => ({ nombre: "", modo: "fechas", in: addDays(TODAY, 14), out: addDays(TODAY, 18), noches: 4, personas: 0, bebes: 0, paq: "ambos", precios: {}, notas: null });
 
 export function BudgetSheet({ res }) {
   useDocFonts();
@@ -245,13 +246,21 @@ export function BudgetSheet({ res }) {
   const [saved, setSaved] = useState(null);   // { key, codigo, vence }: la cotización guardada de lo que se ve
   const [f, setF] = useState(() => {
     const r = res && S.reservas.find(x => x.id === res);
-    if (r) return { ...blank(), nombre: S.guests[r.g]?.name || "", in: r.in, out: r.out, personas: r.people, paq: r.plan };
+    if (r) return { ...blank(), nombre: S.guests[r.g]?.name || "", in: r.in, out: r.out, personas: r.people, bebes: r.babies || 0, paq: r.plan };
     return draft || blank();
   });
   useEffect(() => { draft = f; }, [f]);
   const holder = useRef();
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const b0 = buildBudget(f, S);
+  // Avisos antes de mandar precio: fechas ocupadas, llegada pasada y mínimo de noches en temporada alta.
+  const aviso = [];
+  if (b0.fechas) {
+    if (f.in < TODAY) aviso.push("La llegada ya pasó: revisa las fechas.");
+    else { const c = cupo(S, f.in, f.out, res || null);
+      if (!c.free) aviso.push(`Esas fechas ya están ocupadas.${c.alt.length ? ` Lo más cerca libre, con las mismas noches: ${c.alt.map(a => frange(a.in, a.out)).join(", ")}.` : ""}`); }
+    if (b0.rows.some(r => season(r.key) === "alta") && b0.noches < MIN_ALTA) aviso.push(`En temporada alta el mínimo es de ${MIN_ALTA} noches.`);
+  }
   // Si cambia algo de lo que se cobra, la cotización anterior ya no vale: al descargar sale un código nuevo.
   const key = JSON.stringify({ n: b0.nombre, i: b0.fechas ? f.in : "", o: b0.fechas ? f.out : "", ns: b0.noches, p: f.personas, t: b0.totals });
   const b = saved && saved.key === key ? { ...b0, codigo: saved.codigo, vence: saved.vence } : b0;
@@ -261,6 +270,7 @@ export function BudgetSheet({ res }) {
   const download = async () => {
     if (!b.nombre) return toast("Escribe para quién es el presupuesto");
     if (!b.noches) return toast("Revisa las fechas: la salida va después de la llegada");
+    if (!f.personas) return toast("Pon cuántos huéspedes son: el precio y la cotización dependen de eso");
     if (canPay && !b.codigo) {
       if (b.falta) return toast("Pon el precio de todas las noches: la cotización guarda lo que se va a cobrar");
       let q = null;
@@ -289,9 +299,11 @@ export function BudgetSheet({ res }) {
           <div className="row"><label className="k" htmlFor="bdIn">Llegada</label><input type="date" id="bdIn" className="field-in" value={f.in} onChange={e => set("in", e.target.value)} /></div>
           <div className="row"><label className="k" htmlFor="bdOut">Salida</label><input type="date" id="bdOut" className="field-in" value={f.out} min={f.in} onChange={e => set("out", e.target.value)} /></div>
         </> : <div className="row"><span className="k">Noches</span>{stepper("noches", 1, 30, "Noches")}</div>}
-        <div className="row"><span className="k">Huéspedes<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>{f.personas ? (f.personas > BASE_GUESTS ? `${f.personas - BASE_GUESTS} adicional${f.personas - BASE_GUESTS === 1 ? "" : "es"} · sin contar niños de 0 a 3` : "Sin contar niños de 0 a 3 años") : "Pon cuántos para sumar adicionales"}</small></span>{stepper("personas", 0, 12, "Huéspedes", v => v || "—")}</div>
+        <div className="row"><span className="k">Huéspedes<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>{f.personas ? (f.personas > BASE_GUESTS ? `${f.personas - BASE_GUESTS} adicional${f.personas - BASE_GUESTS === 1 ? "" : "es"} · sin contar bebés` : "Sin contar bebés menores de 3 años") : "Obligatorio: de esto sale el precio"}</small></span>{stepper("personas", 0, 12, "Huéspedes", v => v || "—")}</div>
+        <div className="row"><span className="k">Bebés<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Menores de 3 años · no pagan</small></span>{stepper("bebes", 0, 2, "Bebés menores de 3 años")}</div>
       </div>
       {f.modo === "fechas" && f.out <= f.in && <div className="err">La salida tiene que ser después de la llegada.</div>}
+      {aviso.map(t => <div key={t} className="note"><Icon n="alert" c="s" w="f" /><span>{t}</span></div>)}
     </section>
     <section className="sec"><div className="sec-h">Paquete</div>
       <Seg value={f.paq} onChange={v => set("paq", v)} label="Paquete" options={[["esencial", "Esencial"], ["plena", "Plena"], ["ambos", "Los dos"]]} />

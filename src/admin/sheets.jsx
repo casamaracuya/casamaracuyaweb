@@ -279,7 +279,7 @@ Más que una casa de playa, es hospitalidad boutique: llegas como turista y te v
 Siempre café, té y jugos. ¿Traen sus bebidas? Se las servimos y les preparamos los tragos 🍸
 
 🏡 Trabajamos con una *tarifa base hasta 6 personas*; cada invitado adicional cancela la tarifa que corresponda.
-Los niños de 0 a 3 años son cortesía si duermen en la misma cama que sus padres (máx. 2).
+Hasta 2 bebés menores de 3 años entran sin pagar si duermen en la misma cama que sus padres.
 
 Piscina, muelle frente al mar, planta eléctrica, A/A, agua caliente, Wi‑Fi y un concierge kitesurfista 🪁
 
