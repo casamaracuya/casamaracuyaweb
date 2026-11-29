@@ -258,7 +258,9 @@ button.row:active,a.row:active{background:var(--fill)}
 /* Montos: el signo va pegado al número, a la derecha de la fila. */
 .form .pre{margin-left:auto;margin-right:-10px;color:var(--ink3);font-weight:600}
 .field-in.money{flex:none;text-align:left;color:var(--ink);min-width:3ch;max-width:170px}
-#payCot::placeholder{text-transform:none}
+/* Código de cotización: «COT-» fijo y se escriben solo los 4 caracteres. */
+.field-in.cot-in{flex:none;width:7ch;text-align:left;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--ink)}
+.field-in.cot-in::placeholder{font-weight:500;letter-spacing:.08em}
 /* En los formularios las opciones bajan de línea en vez de esconderse a la derecha. */
 .form .chips{flex-wrap:wrap;overflow:visible}
 .field-in{border:0;background:none;text-align:right;min-width:0;flex:1;padding:10px 0;font-size:16px;font-weight:600;color:var(--ink2)}

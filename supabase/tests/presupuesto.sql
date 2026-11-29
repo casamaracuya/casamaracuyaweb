@@ -2,14 +2,14 @@
 --  Casa Maracuyá · Pruebas del presupuesto (migración 0025)
 --
 --  Qué prueba: que al cobrar con una cotización se comparen también las
---  personas: si la cotización es para menos (o más) personas que la reserva,
---  el cobro queda en espera de aprobación.
+--  personas (0025), y que la cotización guarde los bebés, las notas y de
+--  cuál cotización viene cuando se modifica (0026).
 --
 --  Es seguro correrlo en producción: todo pasa dentro de una transacción que
 --  SIEMPRE se deshace al final. Usa fechas del año 2099.
 --
---  Cómo correrlo: después de 0025, Supabase > SQL Editor > New query > pega todo > Run.
---  El resultado aparece como un mensaje que empieza por «PRUEBAS 0025».
+--  Cómo correrlo: después de 0026, Supabase > SQL Editor > New query > pega todo > Run.
+--  El resultado aparece como un mensaje que empieza por «PRUEBAS 0026».
 --  Si dice «0 fallas», todo está bien.
 -- =====================================================================
 begin;
@@ -90,6 +90,18 @@ select pg_temp.probar('Una cotización vieja sin personas no se compara', 'recep
     'plan','esencial','personas',8,'llegada','2099-06-25','salida','2099-06-27','metodo','Zelle','monto',540,'referencia','PRUEBA-0025-C',
     'comprobante',(select c from ids)::text || '/x.jpg','cotizacion',(select codigo from cot where k = 'sin')))->>'confirmada')::boolean then 1 else 0 end$q$, 'hay');
 
+
+-- ---------- 0026: la cotización guarda bebés, notas y de cuál viene ----------
+select set_config('request.jwt.claims', json_build_object('sub', (select id from usuarios where rol = 'recepcion'), 'role', 'authenticated')::text, true);
+insert into cot select 'nueva', guardar_cotizacion(jsonb_build_object('nombre','Prueba 0026','llegada','2099-07-01','salida','2099-07-03','noches',2,'personas',6,'bebes',1,
+  'notas','Nota uno' || chr(10) || 'Nota dos','basada_en',(select codigo from cot where k = 'seis'),'totales','{"esencial":600}'::jsonb))->>'codigo';
+select set_config('request.jwt.claims', '', true);
+select pg_temp.probar('La cotización guarda los bebés', 'recepcion', $q$select count(*) from cotizaciones where codigo = (select codigo from cot where k = 'nueva') and bebes = 1$q$, 'hay');
+select pg_temp.probar('…las notas como se escribieron', 'recepcion', $q$select count(*) from cotizaciones where codigo = (select codigo from cot where k = 'nueva') and notas = 'Nota uno' || chr(10) || 'Nota dos'$q$, 'hay');
+select pg_temp.probar('…y de cuál cotización viene', 'recepcion', $q$select count(*) from cotizaciones c join cotizaciones o on o.id = c.basada_en where c.codigo = (select codigo from cot where k = 'nueva') and o.codigo = (select codigo from cot where k = 'seis')$q$, 'hay');
+select pg_temp.probar('La original no cambia: sigue para 6 personas y sin notas', 'recepcion', $q$select count(*) from cotizaciones where codigo = (select codigo from cot where k = 'seis') and personas = 6 and notas is null and basada_en is null$q$, 'hay');
+select pg_temp.probar('Más de 2 bebés no se aceptan (del tercero en adelante son personas)', 'recepcion', $q$select count(*) from (select guardar_cotizacion('{"nombre":"Prueba 0026 b","noches":2,"personas":4,"bebes":3,"totales":{"esencial":500}}')) x$q$, 'error');
+
 -- ---------- Resultado (y todo se deshace) ----------
 do $$
 declare informe text; fallas int; total int;
@@ -97,7 +109,7 @@ begin
   select count(*) filter (where not ok), count(*) into fallas, total from resultados;
   select string_agg(format('%s %s · %s → %s (esperado: %s)', case when ok then 'OK   ' else 'FALLA' end, quien, prueba, obtuvo, espera), E'\n' order by n)
     into informe from resultados;
-  raise exception E'PRUEBAS 0025: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
+  raise exception E'PRUEBAS 0026: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
 end $$;
 
 rollback;

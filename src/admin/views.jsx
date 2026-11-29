@@ -330,21 +330,21 @@ export function Casa() {
 
 /* ---------- TARIFAS ---------- */
 function RateInput({ k }) {
-  const { S, act } = useMC(); const [v, setV] = useState(S.rates[k] || ""); const t = useRef();
-  return <input className="field-in" style={{ maxWidth: 110 }} inputMode="decimal" id={`rate-${k}`} placeholder="por noche" value={v}
+  const { S, act, role } = useMC(); const [v, setV] = useState(S.rates[k] || ""); const t = useRef();
+  return <input className="field-in" style={{ maxWidth: 110 }} inputMode="decimal" id={`rate-${k}`} placeholder="por noche" value={v} readOnly={role !== "direccion"}
     onChange={e => { const val = e.target.value.replace(/[^\d.,]/g, ""); setV(val); clearTimeout(t.current); t.current = setTimeout(() => act(a => a.setTarifa(k, val), null, { quiet: true }), 700); }} />;
 }
 export function Tarifas() {
-  const { S, act } = useMC();
+  const { S, act, role } = useMC();
   const [promo, setPromo] = useState("");
   // Muestra el año en curso, o el próximo si ese ya tiene su calendario cargado y el actual no.
   const y0 = parse(TODAY).getFullYear(), hy = HIGH[y0 + 1] && !HIGH[y0] ? y0 + 1 : y0;
   return <>
-    <Head title="Tarifas" lead="Precio por noche de la casa completa. Se guarda solo al escribir y el presupuesto lo usa." />
+    <Head title="Tarifas" lead={role === "direccion" ? "Precio por noche de la casa completa. Se guarda solo al escribir y el presupuesto lo usa." : "Precio por noche de la casa completa. Solo Dirección las cambia; el presupuesto las usa."} />
     {["esencial","plena"].map(p => <section key={p} className="sec"><div className="sec-h">{PLAN[p].name}</div><div className="group form">{Object.entries(RATE_KIND).flatMap(([k, l]) => [
       <div key={k} className="row"><label className="k" htmlFor={`rate-${p}-${k}`}>{l}<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Precio base, hasta {BASE_GUESTS} personas</small></label><span style={{ color: "var(--ink3)" }}>$</span><RateInput k={`${p}-${k}`} /></div>,
       <div key={`${k}-x`} className="row"><label className="k" htmlFor={`rate-${p}-${k}-extra`} style={{ paddingLeft: 14 }}>Persona adicional<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Desde la {BASE_GUESTS + 1}.ª, hasta 12</small></label><span style={{ color: "var(--ink3)" }}>+$</span><RateInput k={`${p}-${k}-extra`} /></div>])}</div></section>)}
-    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta el midweek no aplica: todas las noches van a precio weekend, con un mínimo de {MIN_ALTA} noches. Los niños de 0 a 3 años no cuentan como huésped.</p>
+    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta el midweek no aplica: todas las noches van a precio weekend, con un mínimo de {MIN_ALTA} noches. Hasta 2 bebés menores de 3 años no cuentan como huésped.</p>
     <section className="sec"><div className="sec-h">Temporada alta {hy}</div><div className="group">
       {highRanges(hy).map(([a, b, name], i) => <div key={a} className="row"><span className="grow"><span className="t">{name || ["Carnaval", "Semana Santa", "Vacaciones escolares"][i] || "Temporada alta"}</span><span className="st">{frange(a, b)}{HIGH[hy] ? "" : " · fecha calculada"}</span></span></div>)}
     </div><p className="sec-f">Cada noche de estas fechas va a precio weekend. Para cambiarlas o cargar otro año, se editan en el código del panel (HIGH en util.js).</p></section>

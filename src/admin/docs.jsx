@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
-import { TODAY, MES, MESL, DIA, DIAL, PLAN, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { useNavigate } from "react-router-dom";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
 // Siguen las plantillas aprobadas (A4, marco doble, sol en el horizonte).
@@ -238,11 +239,23 @@ export function buildBudget(f, S) {
 
 // El borrador se conserva mientras el panel está abierto, aunque se cierre la hoja.
 let draft = null;
-const blank = () => ({ nombre: "", modo: "fechas", in: addDays(TODAY, 14), out: addDays(TODAY, 18), noches: 4, personas: 0, bebes: 0, paq: "ambos", precios: {}, notas: null });
+const blank = () => ({ nombre: "", modo: "fechas", in: addDays(TODAY, 14), out: addDays(TODAY, 18), noches: 4, personas: 0, bebes: 0, paq: "ambos", precios: {}, notas: null, base: null });
 
 export function BudgetSheet({ res }) {
   useDocFonts();
-  const { S, toast, act, canPay } = useMC();
+  const { S, toast, act, canPay, role, closeSheet } = useMC();
+  const nav = useNavigate();
+  const verTarifas = (ROLES[role]?.tabs || []).concat(ROLES[role]?.more || []).includes("tarifas");
+  const [abrir, setAbrir] = useState("");
+  // Abre una cotización guardada para modificarla: al descargar sale otra con código nuevo («basada en…»).
+  const abrirCot = v => { const c = cotCorto(v); setAbrir(c); if (c.length < 4) return;
+    const q = (S.quotes || []).find(x => x.code === normCot(c)); if (!q) return toast(`No encuentro la cotización ${normCot(c)}`);
+    const planes = Object.keys(q.totals || {}); const fechas = !!q.in;
+    const keys = Array.from({ length: q.nights }, (_, i) => fechas ? addDays(q.in, i) : String(i + 1));
+    const precios = {}; (q.detail || []).forEach((d, i) => { const k = d.key || keys[i]; if (k) planes.forEach(p => { if (d[p] != null) precios[`${p}|${k}`] = String(d[p]); }); });
+    setF({ ...blank(), nombre: q.name, modo: fechas ? "fechas" : "noches", ...(fechas ? { in: q.in, out: q.out } : {}), noches: q.nights, personas: q.people || 0, bebes: q.babies || 0,
+      paq: planes.length > 1 ? "ambos" : planes[0] || "ambos", precios, notas: q.notes ?? null, base: q.code });
+    setAbrir(""); toast(`${q.code} abierta. Cambia lo que necesites: al descargar sale con código nuevo`); };
   const [saved, setSaved] = useState(null);   // { key, codigo, vence }: la cotización guardada de lo que se ve
   const [f, setF] = useState(() => {
     const r = res && S.reservas.find(x => x.id === res);
@@ -275,7 +288,8 @@ export function BudgetSheet({ res }) {
       if (b.falta) return toast("Pon el precio de todas las noches: la cotización guarda lo que se va a cobrar");
       let q = null;
       const er = await act(async a => { q = await a.guardarCotizacion({ nombre: b.nombre, llegada: b.fechas ? f.in : null, salida: b.fechas ? f.out : null, noches: b.noches,
-        personas: f.personas || null, totales: b.totals, detalle: b.rows.map(r => ({ noche: r.label, ...r.vals })), reserva_id: res || null }); }, null);
+        personas: f.personas || null, bebes: f.bebes || 0, notas: f.notas, basada_en: f.base, totales: b.totals,
+        detalle: b.rows.map(r => ({ key: r.key, noche: r.label, ...r.vals })), reserva_id: res || null }); }, null);
       if (er || !q) return;
       flushSync(() => setSaved({ key, codigo: q.codigo, vence: q.vence }));
       toast(`Cotización ${q.codigo} guardada · vale 7 días`);
@@ -289,6 +303,10 @@ export function BudgetSheet({ res }) {
 
   return <div className="form"><div className="doc-split"><div className="doc-form">
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Llena los datos y descarga el PDF para enviarlo por WhatsApp o correo.</p>
+    <section className="sec"><div className="group">
+      <div className="row"><label className="k" htmlFor="bdOpen">Abrir cotización</label><span className="pre">COT-</span><input id="bdOpen" className="field-in cot-in" placeholder="48K2" value={abrir} onChange={e => abrirCot(e.target.value)} autoCapitalize="characters" spellCheck={false} autoComplete="off" /></div>
+    </div>{f.base ? <p className="sec-f">Basada en <b>{f.base}</b>. Esa no cambia: el cliente ya tiene su PDF. Al descargar sale una cotización nueva.</p>
+      : <p className="sec-f">Para modificar una que ya mandaste, escribe su código. Si no, llena los datos abajo.</p>}</section>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="bdName">Preparado para</label><input id="bdName" className="field-in" placeholder="Nombre del cliente" value={f.nombre} onChange={e => set("nombre", e.target.value)} autoComplete="off" /></div>
     </div></section>
@@ -320,7 +338,9 @@ export function BudgetSheet({ res }) {
             placeholder={r.sug[p] != null ? fmtN(r.sug[p]) : "$"} value={o !== undefined ? o : r.sug[p] != null ? String(r.sug[p]) : ""} onChange={e => setPrice(p, r.key, e.target.value)} />; })}</div>)}</div>
         <div className={`bud-row ${both ? "both" : ""}`} style={{ borderTop: "1.5px solid var(--line2)" }}><span className="d">Total</span>{b.paquetes.map(p => <span key={p} style={{ textAlign: "right", fontWeight: 800, paddingRight: 10 }}>${fmtN(b.totals[p])}</span>)}</div>
       </div>
-      <p className="sec-f">{b.fechas ? "Salen solas de Más › Tarifas: precio de semana o de fin de semana según la noche (en temporada alta, todas a fin de semana). Puedes cambiar cualquiera." : "Escribe el precio de cada noche o usa «Mismo precio»."}</p>
+      <p className="sec-f">{b.fechas ? "Salen solas de Más › Tarifas: precio de semana o de fin de semana según la noche (en temporada alta, todas a fin de semana), más cada persona adicional desde la 7.ª. Puedes cambiar cualquiera." : "Escribe el precio de cada noche o usa «Mismo precio»."}</p>
+      {verTarifas ? <button type="button" className="btn small plain press" style={{ marginTop: 8 }} onClick={() => { closeSheet(); nav("/admin/tarifas"); }}><Icon n="tarifas" c="s" />Ver o cambiar las tarifas</button>
+        : <p className="sec-f">Las tarifas las cambia la Directora en Más › Tarifas.</p>}
     </section>
     <section className="sec"><div className="sec-h">Notas {f.notas != null && <button type="button" onClick={() => set("notas", null)}>Restaurar</button>}</div>
       <div className="group"><div className="row"><label htmlFor="bdNotes" className="sr">Notas</label>
