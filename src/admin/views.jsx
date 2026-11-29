@@ -67,7 +67,12 @@ export function Hoy() {
     al.push({ i: "check", c: "var(--good-bg)", k: "var(--good)", t: `${G(r.g).name} llenó y firmó la ficha`, s: `${frange(r.in, r.out)} · ya está en su reserva`, on: res(r.id) }));
   if (see(["direccion","admin"])) (S.approvals || []).filter(a => a.state === "pendiente").forEach(a => { const r = S.reservas.find(x => x.id === a.res);
     al.push({ i: "alert", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Cobro por aprobar: ${r ? G(r.g).name : "reserva"}`, s: a.detail, on: () => openSheet("aprob", { id: a.id }) }); });
-  if (see(["direccion","recepcion","admin"])) pres.forEach(r => al.push({ i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name}: las fechas apartadas vencen en ${left(r.hold)}`, s: "Si no paga, las fechas se liberan solas", on: res(r.id) }));
+  if (see(["direccion","recepcion","admin"])) pres.forEach(r => al.push(r.paid > 0
+    ? { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name} abonó ${money(r.paid)} · faltan ${money(Math.max(0, (r.total || 0) - r.paid))} para confirmar`, s: `${frange(r.in, r.out)} · registra el resto del pago o cancela la reserva`, on: res(r.id) }
+    : { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name}: las fechas apartadas vencen en ${left(r.hold)}`, s: "Si no paga, las fechas se liberan solas", on: res(r.id) }));
+  // Se olvidó marcar la llegada o cerrar la salida: sin esto no salen las tareas de salida ni la reseña.
+  if (see(["direccion","recepcion","admin","operaciones"])) act.filter(r => r.state === "confirmada" && r.in < TODAY).forEach(r => al.push({ i: "alert", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name} debía llegar ${rel(r.in)}`, s: "Si ya están en la casa, toca «Ya llegaron». Si no vinieron, cancela la reserva", on: res(r.id) }));
+  if (see(["direccion","recepcion","admin","operaciones"])) act.filter(r => r.state === "casa" && r.out < TODAY).forEach(r => al.push({ i: "out", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name} salió ${rel(r.out)}: falta cerrar la cuenta`, s: "Toca «Cerrar la cuenta y despedir» para que salgan las tareas de salida y el mensaje de reseña", on: res(r.id) }));
   // Semáforo en rojo: aviso inmediato a la CEO (y a Calidad, que lo registró).
   if (see(["direccion","calidad"])) (S.audits || []).filter(a => a.level === "rojo").forEach(a => { const r = act.find(x => x.id === a.res); if (r && r.out >= addDays(TODAY, -7))
     al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `Semáforo en rojo: ${AMBITOS[a.area]?.name || a.area}`, s: `${G(r.g).name}${a.note ? ` · ${a.note}` : ""}`, on: res(r.id) }); });
