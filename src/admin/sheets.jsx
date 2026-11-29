@@ -290,13 +290,14 @@ Te envío la presentación completa en PDF 📎
   ["Sin cupo", "Hola {n}, qué pena: las fechas {f} ya están tomadas. ¿Te sirve otra fecha cercana?"]
 ];
 export function ResSheet({ id }) {
-  const { S, R, act, openSheet, toast, canMove, canReceive, canMoney, canPay } = useMC();
+  const { S, R, act, openSheet, closeSheet, toast, canMove, canReceive, canMoney, canPay } = useMC();
   const [err, setErr] = useState(""); const [sure, setSure] = useState(false);
   const r = S.reservas.find(x => x.id === id);
   if (!r) return <p className="sec-f">Esta reserva ya no existe.</p>;
   const g = S.guests[r.g] || { name: "Huésped", allergies: [], likes: [] };
   const fi = FLOW.indexOf(r.state); const fr = frange(r.in, r.out); const first = g.name.split(" ")[0];
-  const step = async (to, msg) => { setErr(""); const e = await act(a => a.cambiarEstado(r.id, to), msg); if (e) setErr(e); };
+  // Al cancelar o archivar ya no queda nada que hacer en la reserva: la ficha se cierra sola.
+  const step = async (to, msg) => { setErr(""); const e = await act(a => a.cambiarEstado(r.id, to), msg); if (e) setErr(e); else if (["cancelada","rechazada","no_siguio"].includes(to)) closeSheet(); };
   const wa = g.phone && g.phone.replace(/\D/g, "").length > 6 ? `https://wa.me/${g.phone.replace(/\D/g, "")}` : "https://wa.me/";
   let actions = null;
   if (canMove || canReceive) {
@@ -317,7 +318,7 @@ export function ResSheet({ id }) {
   return <>
     <div className="res-hero"><span className="avatar l" style={{ background: `var(--s-${fi >= 0 ? r.state : "salida"}-bg)`, color: `var(--s-${fi >= 0 ? r.state : "salida"}-ink)` }}>{initials(g.name)}</span>
       <div style={{ minWidth: 0 }}><h3>{g.name}</h3><div className="st">{r.code} · llegó por {r.channel} {ago(r.created)}</div><div style={{ marginTop: 8 }}><Pill s={r.state} /></div></div></div>
-    {r.loc && <LocCard r={r} first={first} wa={wa} />}
+    {r.loc && r.state !== "cancelada" && <LocCard r={r} first={first} wa={wa} />}
     {fi >= 0
       ? <div className="track" aria-label={`Paso ${fi + 1} de ${FLOW.length}: ${STATE[r.state]}`}>{FLOW.map((s, i) => <div key={s} className={`stp ${i < fi ? "done" : i === fi ? "now" : ""}`}><i>{i < fi && <Icon n="check" c="xs" w="b" />}</i>{STATE_SHORT[s]}</div>)}</div>
       : <div className="note"><Icon n="alert" c="s" w="f" /><span>{ARCHIVO.includes(r.state) ? "Esta solicitud quedó archivada como" : "Esta reserva terminó como"} <b>{STATE[r.state].toLowerCase()}</b>. Sus fechas quedaron libres.</span></div>}
