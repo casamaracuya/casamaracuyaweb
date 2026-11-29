@@ -4,6 +4,8 @@ import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
 import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
+import { T as WEB } from "../site/i18n.js";
+import { METODOS } from "./util.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
 // Siguen las plantillas aprobadas (A4, marco doble, sol en el horizonte).
@@ -162,6 +164,16 @@ function Horizon() {
   </svg>;
 }
 const hoja = (p, total) => total > 1 ? ` · Hoja ${p + 1} de ${total}` : "";
+// Las normas de la ficha (las que firma el cliente), en una línea cada una para que la cotización quepa en 2 hojas.
+const NORMAS_CORTAS = [
+  ["Capacidad", "máximo 12 personas; solo pernoctan las registradas."],
+  ["Horarios", "check-in 3:00 PM · check-out 11:00 AM · servicio de 7:30 AM a 9:30 PM."],
+  ["Cuidado", "la casa tiene antigüedades de más de 200 años: daños o faltantes se cargan a la cuenta."],
+  ["Seguridad", "niños y mascotas siempre acompañados en el muelle y la piscina; sin vidrio en la piscina."],
+  ["Mascotas", "son bienvenidas, pero no duermen en las camas."],
+  ["Comidas", "se coordinan con el equipo con 24 horas de anticipación."],
+  ["Bebés", "hasta 2 menores de 3 años no pagan; del tercero en adelante cuentan como persona."]
+];
 export function budgetSpec(b) {
   const both = b.paquetes.length > 1; const p0 = b.paquetes[0];
   const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},150px)` };
@@ -170,18 +182,42 @@ export function budgetSpec(b) {
       : <span className="n dz-eyebrow">Tarifa</span>}</div>;
   const last = b.rows.length - 1;
   const blocks = [
-    { key: "who", gap: 64, el: <section className="dz-who">
+    { key: "foto", gap: 36, el: <div className="dz-photo"><img src="/fotos/piscina-casa.webp" alt="Casa Maracuyá frente al mar" /></div> },
+    { key: "who", gap: 26, el: <section className="dz-who">
       <div><div className="dz-eyebrow">Preparado para</div><div className="name">{b.nombre || "—"}</div></div>
       <div className="dz-boxes">{b.boxes.map(x => <div key={x.k}><div className="dz-eyebrow">{x.k}</div><b>{x.v}</b>{x.s && <small>{x.s}</small>}</div>)}</div>
     </section> },
-    { key: "sec", gap: 34, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
+    { key: "sec", gap: 28, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
     { key: "th", gap: 16, keep: true, el: thead },
     ...b.rows.map((r, i) => ({ key: `r${i}`, cont: "th", keep: i === last, el: <div className={`dz-tr ${i === last ? "last" : ""}`} style={cols}><span>{r.label}</span>
       {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n">$ {fmtN(r.vals[p])}</span>)}</div> })),
     { key: "tot", el: <div className="dz-total"><span className="dz-eyebrow">Total · {b.noches} {b.noches === 1 ? "noche" : "noches"}</span>
       <div className="nums">{b.paquetes.map(p => <span key={p}><b>{fmtN(b.totals[p])}</b><small>USD</small></span>)}</div></div> },
+    // Cómo reservar
+    { key: "rh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo <em>reservar</em></h2><span className="rule" /></div> },
+    ...[`Confírmanos tus fechas por WhatsApp: te las apartamos mientras haces el pago.`,
+      `Paga el total por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante por WhatsApp.`,
+      "Te llega por correo tu código de reserva y el acceso a «Mi reserva», donde llenas la ficha de registro y firmas las normas desde el celular."]
+      .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div> })),
+    // Cómo se arma el precio
+    ...(b.paquetes.some(p => (b.desglose?.[p] || []).length) ? [{ key: "ch", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo se arma <em>el precio</em></h2><span className="rule" /></div> },
+      { key: "cm", gap: 8, keep: true, el: <p className="dz-calc-sub">{b.moneda}</p> },
+      ...b.paquetes.map((p, k) => ({ key: `c${p}`, gap: k ? 14 : 10, keep: k < b.paquetes.length - 1, el: <div>
+        {both && <div className="dz-eyebrow" style={{ marginBottom: 6 }}>Experiencia {PLAN[p].short}</div>}
+        {(b.desglose[p] || []).map(([t, v, d], i) => <div key={i} className="dz-calc"><span>{t}{d && <small> · {d}</small>}</span><span className="n">$ {fmtN(v)}</span></div>)}
+        <div className="dz-calc tot"><span>Total{both ? ` Experiencia ${PLAN[p].short}` : ""}</span><span className="n">$ {fmtN(b.totals[p])}</span></div></div> }))] : []),
+    // Qué incluye (el mismo texto de la página web)
+    { key: "ih", gap: 22, keep: true, el: <div className="dz-sec"><h2>Qué <em>incluye</em></h2><span className="rule" /></div> },
+    { key: "inc", gap: 8, keep: true, el: <div className="dz-inc" style={{ gridTemplateColumns: `repeat(${b.paquetes.length},minmax(0,1fr))` }}>{b.paquetes.map(p => { const w = WEB.es, k = p === "plena" ? "p2" : "p1";
+      return <div key={p}><div className="dz-eyebrow">{w[`${k}.title`]}</div><b>{w[`${k}.sub`]}</b>
+        <ul>{["l1","l2","l3","l4"].map(l => w[`${k}.${l}`] && <li key={l}>{w[`${k}.${l}`]}</li>)}</ul><small>{w[`${k}.out`]}</small></div>; })}
+      <p className="dz-calc-sub" style={{ gridColumn: "1 / -1" }}>{both ? "En los dos" : "Además"}: {WEB.es["inc.d4"].charAt(0).toLowerCase() + WEB.es["inc.d4"].slice(1)}</p></div> },
     ...(b.notas.length ? [{ key: "nh", gap: 30, keep: true, el: <div className="dz-sec"><h2>Notas</h2><span className="rule" /></div> },
-      ...b.notas.map((n, i) => ({ key: `n${i}`, gap: i ? 9 : 12, el: <p className="dz-note">{n}</p> }))] : [])
+      ...b.notas.map((n, i) => ({ key: `n${i}`, gap: i ? 6 : 10, el: <p className="dz-note">{n}</p> }))] : []),
+    // Normas de la casa: las mismas que el cliente firma en «Mi reserva».
+    { key: "qh", gap: 18, keep: true, el: <div className="dz-sec"><h2>Normas <em>de la casa</em></h2><span className="rule" /></div> },
+    { key: "q", gap: 10, el: <div><div className="dz-normas">{NORMAS_CORTAS.map(([k, t]) => <p key={k} className="dz-note dz-small"><b>{k}:</b> {t}</p>)}</div>
+      <p className="dz-calc-sub" style={{ marginTop: 8 }}>Las normas completas las lee y firma el titular en «Mi reserva» antes de llegar.</p></div> }
   ];
   const shell = (p, total, children) => <div className="dz" key={p}>
     <Frame />
@@ -223,17 +259,30 @@ export function buildBudget(f, S) {
   const bebes = f.bebes || 0, conBebes = bebes ? ` + ${bebes} ${bebes === 1 ? "bebé" : "bebés"}` : "";
   if (f.personas > 0) boxes.push({ k: "Huéspedes", v: `${f.personas} ${f.personas === 1 ? "persona" : "personas"}${conBebes}`, s: bebes ? "Bebés sin costo" : "" });
   const grupo = f.personas > 0 ? ` para el grupo completo de ${f.personas} ${f.personas === 1 ? "persona" : "personas"}${conBebes}` : "";
+  // El precio en dólares y para quién va como subtítulo de «Cómo se arma el precio»; las notas quedan para lo especial.
+  const moneda = paquetes.length > 1 ? `Tarifas por noche${grupo || " de cada paquete"}, en dólares estadounidenses.` : `Tarifa por noche de la Experiencia ${PLAN[paquetes[0]].short}${grupo}, en dólares estadounidenses.`;
   const auto = [
-    paquetes.length > 1 ? `Tarifas por noche${grupo || " de cada paquete"}, expresadas en dólares estadounidenses.` : `Tarifa por noche de la Experiencia ${PLAN[paquetes[0]].short}${grupo}, expresada en dólares estadounidenses.`,
-    fechas ? `Estadía de ${noches}: check-in el ${DIAL[A.getDay()]} ${A.getDate()} de ${MESL[A.getMonth()]} a las 3:00 pm y check-out el ${DIAL[B.getDay()]} ${B.getDate()} de ${MESL[B.getMonth()]} de ${B.getFullYear()} a las 11:00 am.`
-      : `Estadía de ${noches} con check-in a las 3:00 pm y check-out a las 11:00 am.`,
-    ...(f.personas > BASE_GUESTS ? [`Incluye el precio base hasta ${BASE_GUESTS} personas y ${f.personas - BASE_GUESTS} ${f.personas - BASE_GUESTS === 1 ? "persona adicional" : "personas adicionales"}.`] : []),
+    ...(fechas ? [] : [`Estadía de ${noches} con check-in a las 3:00 pm y check-out a las 11:00 am.`]),
     ...(fechas && keys.some(k => season(k) === "alta") ? [`Temporada alta: estadía mínima de ${MIN_ALTA} noches, todas a precio weekend.`] : []),
-    "Hasta 2 bebés menores de 3 años entran sin pagar, compartiendo cama con sus padres. Del tercero en adelante cuentan como una persona más.",
-    "La reserva se confirma con el pago acordado."
   ];
   const notas = f.notas == null ? auto : f.notas.split("\n").map(s => s.trim()).filter(Boolean);
-  return { nombre: f.nombre.trim(), emitido: TODAY, boxes, paquetes, rows, totals, noches: n, notas, auto,
+  // Cómo se arma el precio de cada paquete. Si las noches salen de Tarifas, se explica con la tarifa base
+  // (casa hasta 6) y las personas adicionales; si alguien cambió algún precio a mano, se agrupan las noches por precio.
+  const nn = k => `${k} ${k === 1 ? "noche" : "noches"}`;
+  const desglose = Object.fromEntries(paquetes.map(p => {
+    if (fechas && rows.every(r => r.vals[p] != null && r.vals[p] === r.sug[p])) {
+      const g = {}; rows.forEach(r => { (g[rateKind(r.key)] = g[rateKind(r.key)] || []).push(r); });
+      const lines = [];
+      ["finde", "semana"].filter(kd => g[kd]).forEach(kd => { const k = rateKey(p, g[kd][0].key), c = g[kd].length;
+        const base = toNum(S.rates[k]), ex = toNum(S.rates[`${k}-extra`]) || 0, lb = kd === "finde" ? "tarifa de fin de semana" : "tarifa entre semana";
+        const m = f.personas > BASE_GUESTS && ex ? f.personas - BASE_GUESTS : 0, noche = base + m * ex;
+        lines.push([`${nn(c)} ${lb === "tarifa de fin de semana" ? "fin de semana" : "entre semana"} × $ ${fmtN(noche)}`, noche * c, m ? `casa $ ${fmtN(base)} + ${m} ${m === 1 ? "adicional" : "adicionales"} × $ ${fmtN(ex)}` : `casa hasta ${BASE_GUESTS} personas`]); });
+      return [p, lines];
+    }
+    const g = new Map(); rows.forEach(r => { const v = r.vals[p]; if (v != null) g.set(v, (g.get(v) || 0) + 1); });
+    return [p, [...g].map(([v, c]) => [`${nn(c)} × $ ${fmtN(v)}`, v * c])];
+  }));
+  return { nombre: f.nombre.trim(), emitido: TODAY, boxes, paquetes, rows, totals, noches: n, notas, auto, desglose, moneda,
     aside: fechas ? `${noches} · ${A.getFullYear()}` : noches, fechas, falta: rows.some(r => paquetes.some(p => r.vals[p] == null)) };
 }
 
