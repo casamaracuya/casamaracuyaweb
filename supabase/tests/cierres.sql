@@ -9,8 +9,8 @@
 --  Es seguro correrlo en producción: todo pasa dentro de una transacción que
 --  SIEMPRE se deshace al final. Usa fechas del año 2099.
 --
---  Cómo correrlo: después de 0024, Supabase > SQL Editor > New query > pega todo > Run.
---  El resultado aparece como un mensaje que empieza por «PRUEBAS 0024».
+--  Cómo correrlo: después de 0027, Supabase > SQL Editor > New query > pega todo > Run.
+--  El resultado aparece como un mensaje que empieza por «PRUEBAS 0027».
 --  Si dice «0 fallas», todo está bien.
 -- =====================================================================
 begin;
@@ -96,6 +96,14 @@ insert into fichas_firmas (reserva_id, imagen, nombre, documento, huella) select
 select pg_temp.probar('…y al firmar el cliente se marca hecha sola', 'direccion', $q$select count(*) from tareas where reserva_id = (select e from ids) and area = 'direccion' and titulo like 'Pasar al panel la ficha%' and not hecha$q$, 'cero');
 select pg_temp.probar('…sin tocar las demás tareas de la llegada', 'direccion', $q$select count(*) from tareas where reserva_id = (select e from ids) and area <> 'direccion' and not hecha$q$, 'hay');
 
+
+-- ---------- 0027: al cerrar la cuenta, la casa queda por limpiar y revisar ----------
+update habitaciones set estado = 'revisada'; update exteriores set al_dia = true;
+update reservas set estado = 'casa' where id = (select e from ids);
+select pg_temp.probar('Recepción cierra la cuenta y despide', 'recepcion', $q$select count(*) from (select cambiar_estado((select e from ids), 'finalizada')) x$q$, 'funciona');
+select pg_temp.probar('…todas las habitaciones quedan sucias', 'direccion', $q$select count(*) from habitaciones where estado <> 'sucia'$q$, 'cero');
+select pg_temp.probar('…y lo de afuera queda pendiente de revisar', 'direccion', $q$select count(*) from exteriores where al_dia$q$, 'cero');
+
 -- ---------- Resultado (y todo se deshace) ----------
 do $$
 declare informe text; fallas int; total int;
@@ -103,7 +111,7 @@ begin
   select count(*) filter (where not ok), count(*) into fallas, total from resultados;
   select string_agg(format('%s %s · %s → %s (esperado: %s)', case when ok then 'OK   ' else 'FALLA' end, quien, prueba, obtuvo, espera), E'\n' order by n)
     into informe from resultados;
-  raise exception E'PRUEBAS 0024: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
+  raise exception E'PRUEBAS 0027: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
 end $$;
 
 rollback;
