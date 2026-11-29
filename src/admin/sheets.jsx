@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
-import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, CANALES, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto } from "./util.js";
+import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto } from "./util.js";
 import { findGuest } from "../lib/api.js";
 import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
@@ -556,7 +556,6 @@ export function NewResSheet({ date }) {
       <div className="row"><label className="k" htmlFor="nrPet">Viene con mascota</label><Switch id="nrPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
     </div>{f.out > f.in && (() => { const c = cupo(S, f.in, f.out); return c.free ? <span className="cupo si" style={{ marginTop: 8 }}><Icon n="check" c="xs" w="b" />Hay cupo en esas fechas</span>
       : <span className="cupo no" style={{ marginTop: 8 }}>Sin cupo{c.alt.length ? ` · libre: ${c.alt.map(a => frange(a.in, a.out)).join(" · ")}` : ""}</span>; })()}</section>
-    <section className="sec"><div className="sec-h">Cómo nos encontró</div><Chips value={f.channel} onChange={v => set("channel", v)} label="Canal" options={CANALES.map(c => [c, c])} /></section>
     <section className="sec"><div className="group"><div className="row"><label htmlFor="nrNotes" className="sr">Notas</label><textarea id="nrNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Vienen a hacer kite? ¿Alguna alergia?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit">Guardar la solicitud</button></div>
