@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
-import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto } from "./util.js";
+import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
 import { findGuest } from "../lib/api.js";
 import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
@@ -730,8 +730,30 @@ export function ProfileSheet() {
   </>;
 }
 
+/* ---------- La casa: elegir el estado de un espacio (0028) ---------- */
+const ROOM_IC = { sucia: "broom", limpiando: "broom", lista: "bed", revisada: "check" };
+const ROOM_HELP = { sucia: "Hay que limpiarla", limpiando: "Alguien la está limpiando ahora", lista: "Limpia y tendida, falta que Calidad la revise", revisada: "Calidad la revisó: lista para el grupo" };
+function RoomSheet({ id }) {
+  const { S, role, act, closeSheet } = useMC();
+  const x = S.rooms.find(r => r.id === id); if (!x) return null;
+  const pick = async st => { if (st === x.state) return closeSheet();
+    const e = await act(a => a.setRoom(id, st), `${x.name.replace("Habitación ", "")}: ${ROOM_LB[st].toLowerCase()}`); if (!e) closeSheet(); };
+  return <div className="form">
+    {x.at > 0 && <p className="sec-f" style={{ padding: "4px 4px 0" }}>Ahora: <b>{ROOM_LB[x.state]}</b> · {quienCuando(S, x.by, x.at)}</p>}
+    <section className="sec"><div className="group">{ROOM_ST.map(st => {
+      const noRol = st === "revisada" && x.state !== "revisada" && !REVISA.includes(role), noLista = st === "revisada" && !["lista","revisada"].includes(x.state);
+      const off = noRol || noLista;
+      return <button key={st} type="button" className="row press" disabled={off} aria-pressed={x.state === st} onClick={() => pick(st)} style={off ? { opacity: .5, cursor: "default" } : undefined}>
+        <span className="ico"><Icon n={ROOM_IC[st]} c="s" /></span>
+        <span className="grow"><span className="t">{ROOM_LB[st]}</span><span className="st">{noRol ? "La marca Calidad, Operaciones o Dirección" : noLista ? "Primero tiene que estar lista" : ROOM_HELP[st]}</span></span>
+        {x.state === st && <span className="tag good"><Icon n="check" c="xs" w="b" />Ahora</span>}
+      </button>; })}</div></section>
+  </div>;
+}
+
 export const SHEETS = {
   budget: ["Presupuesto", BudgetSheet],
+  room: [(p, S) => S.rooms.find(x => x.id === p.id)?.name || "Espacio", RoomSheet],
   res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
   newTask: ["Nueva tarea", NewTaskSheet], block: ["Bloquear fechas", BlockSheet], task: ["Tarea", TaskSheet], newGuest: ["Nuevo huésped", NewGuestSheet],
   role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet]

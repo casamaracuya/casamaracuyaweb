@@ -148,6 +148,10 @@ export function cupo(S, din, dout, exclude = null, want = 3) {
 export const PLAN = { esencial:{ name:"Experiencia Esencial", short:"Esencial", meals:["Desayunos gourmet","Café de la tía"] }, plena:{ name:"Experiencia Plena", short:"Plena", meals:["Desayunos","Almuerzos","Cenas","Postres","Snacks y cava"] } };
 export const ROOM_ST = ["sucia","limpiando","lista","revisada"];
 export const ROOM_LB = { sucia:"Sucia", limpiando:"En limpieza", lista:"Lista", revisada:"Revisada" };
+// «Revisada» es el control de Calidad (0028).
+export const REVISA = ["direccion","calidad","operaciones"];
+// Quién y cuándo: «Zai, hace 20 min».
+export const quienCuando = (S, by, at) => at ? `${(S.team.find(p => p.id === by)?.name || "Alguien").split(" ")[0]}, ${ago(at)}` : "";
 export const METODOS = ["Zelle","Binance (USDT)","Efectivo USD"];
 // Moneda de cada método: los de Bs. piden monto en bolívares y tasa del día. Transferencia puede ser en cualquiera.
 export const METODO_MONEDA = { "Pago móvil": "Bs", "Efectivo Bs": "Bs", "Zelle": "USD", "Binance (USDT)": "USD", "Efectivo USD": "USD" };

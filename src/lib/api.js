@@ -114,8 +114,8 @@ const real = {
       const { data } = await supabase.storage.from("danos").createSignedUrls(withPhoto.map(t => t.photoPath), 3600);
       (data || []).forEach((d, i) => { withPhoto[i].photo = d.signedUrl; });
     }
-    S.rooms = (ha.data || []).map(h => ({ id: h.id, name: h.nombre, note: h.nota, img: h.foto, state: h.estado }));
-    S.outside = (ex.data || []).map(e => ({ id: e.id, name: e.nombre, ok: e.al_dia }));
+    S.rooms = (ha.data || []).map(h => ({ id: h.id, name: h.nombre, note: h.nota, img: h.foto, state: h.estado, by: h.cambiado_por || null, at: ms(h.cambiado_en) }));
+    S.outside = (ex.data || []).map(e => ({ id: e.id, name: e.nombre, ok: e.al_dia, by: e.cambiado_por || null, at: ms(e.cambiado_en) }));
     S.blocks = (bl.data || []).map(b => ({ id: b.id, from: b.desde, to: b.hasta, reason: b.motivo }));
     S.payments = (pa.data || []).map(p => ({ id: p.id, res: p.reserva_id, amount: +p.monto, method: p.metodo, date: p.fecha, kind: p.tipo, by: p.creado_por,
       currency: p.moneda || "USD", orig: p.monto_original != null ? +p.monto_original : null, rate: p.tasa != null ? +p.tasa : null,
@@ -245,6 +245,8 @@ const real = {
   async borrarCarta(_S, id) { ok(await supabase.from("cartas").delete().eq("id", id)); },
   async setMenu(_S, resId, text) { ok(await supabase.from("menus").upsert({ reserva_id: resId, texto: text })); },
   async nextRoom(_S, id) { ok(await supabase.rpc("siguiente_estado_habitacion", { p_id: id })); },
+  // 0028: se elige el estado; «Revisada» solo Calidad, Operaciones y Dirección, y si está lista.
+  async setRoom(_S, id, estado) { ok(await supabase.rpc("fijar_estado_habitacion", { p_id: id, p_estado: estado })); },
   async setExterior(_S, id, v) { ok(await supabase.from("exteriores").update({ al_dia: v }).eq("id", id)); },
   async addBloqueo(_S, b) { ok(await supabase.from("bloqueos").insert({ desde: b.from, hasta: b.to, motivo: b.reason })); },
   async delBloqueo(_S, id) { ok(await supabase.from("bloqueos").delete().eq("id", id)); },

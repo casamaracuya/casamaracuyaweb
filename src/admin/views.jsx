@@ -4,7 +4,7 @@ import { MenuStudio } from "./docs.jsx";
 import { histLine } from "./cobros.jsx";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
-  parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials } from "./util.js";
+  parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
 
 // Para buscar sin importar tildes ni mayúsculas.
 const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -345,15 +345,15 @@ export function Casa() {
   const { S, role, act, openSheet } = useMC();
   const canRoom = can(role, "habitaciones"); const canOut = can(role, "afuera");
   return <>
-    <Head title="La casa" lead={canRoom ? "Toca una habitación para pasarla al siguiente estado: sucia, en limpieza, lista y revisada." : "Así está cada espacio de la casa ahora mismo."} />
+    <Head title="La casa" lead={canRoom ? "Toca un espacio para elegir cómo está: sucia, en limpieza, lista o revisada. «Revisada» la marca Calidad." : "Así está cada espacio de la casa ahora mismo."} />
     <div className="rooms">{S.rooms.map(x => { const k = ROOM_ST.indexOf(x.state); return (
-      <button key={x.id} className="room press" disabled={!canRoom} style={canRoom ? undefined : { cursor: "default" }} aria-label={`${x.name}: ${ROOM_LB[x.state]}${canRoom ? ". Toca para pasar al siguiente estado" : ""}`}
-        onClick={() => canRoom && act(a => a.nextRoom(x.id), `${x.name.replace("Habitación ", "")}: ${ROOM_LB[ROOM_ST[(k + 1) % 4]].toLowerCase()}`)}>
+      <button key={x.id} className="room press" disabled={!canRoom} style={canRoom ? undefined : { cursor: "default" }} aria-label={`${x.name}: ${ROOM_LB[x.state]}${canRoom ? ". Toca para cambiar el estado" : ""}`}
+        onClick={() => canRoom && openSheet("room", { id: x.id })}>
         <span className="ph">{x.img ? <img src={x.img} alt="" loading="lazy" /> : <Icon n="bed" c="xl" w="d" />}<span className="pill light">{ROOM_LB[x.state]}</span></span>
-        <span className="rb"><b>{x.name}</b>{x.note && <small style={{ color: "var(--ink3)", fontSize: 12 }}>{x.note}</small>}<span className="rstate" aria-hidden="true">{ROOM_ST.map((s, i) => <i key={s} className={i <= k ? "on" : ""} />)}</span></span>
+        <span className="rb"><b>{x.name}</b>{x.note && <small style={{ color: "var(--ink3)", fontSize: 12 }}>{x.note}</small>}{x.at > 0 && <small style={{ color: "var(--ink3)", fontSize: 12, fontWeight: 600 }}>{ROOM_LB[x.state]} · {quienCuando(S, x.by, x.at)}</small>}<span className="rstate" aria-hidden="true">{ROOM_ST.map((s, i) => <i key={s} className={i <= k ? "on" : ""} />)}</span></span>
       </button>); })}</div>
     <section className="sec"><div className="sec-h">Afuera</div><div className="group">{S.outside.map(o =>
-      <div key={o.id} className="row"><span className="grow"><span className="t">{o.name}</span><span className="st">{o.ok ? "Al día" : "Pendiente antes de la próxima llegada"}</span></span><Switch id={`out-${o.id}`} checked={o.ok} disabled={!canOut} label={`${o.name} al día`} onChange={v => act(a => a.setExterior(o.id, v))} /></div>)}</div></section>
+      <div key={o.id} className="row"><span className="grow"><span className="t">{o.name}</span><span className="st">{o.ok ? "Al día" : "Pendiente antes de la próxima llegada"}{o.at > 0 ? ` · ${quienCuando(S, o.by, o.at)}` : ""}</span></span><Switch id={`out-${o.id}`} checked={o.ok} disabled={!canOut} label={`${o.name} al día`} onChange={v => act(a => a.setExterior(o.id, v))} /></div>)}</div></section>
     <section className="sec"><div className="sec-h">Fechas bloqueadas {canOut && <button onClick={() => openSheet("block")}>Bloquear</button>}</div><div className="group">{S.blocks.length ? S.blocks.map(b =>
       <div key={b.id} className="row"><span className="ico"><Icon n="lock" c="s" w="f" /></span><span className="grow"><span className="t">{frange(b.from, b.to)}</span><span className="st">{b.reason}</span></span>{canOut && <button className="btn small plain press" onClick={() => act(a => a.delBloqueo(b.id), "Fechas liberadas")}>Liberar</button>}</div>) : <Empty icon="lock">No hay fechas bloqueadas.</Empty>}</div><p className="sec-f">Si algo no está listo, bloquea las fechas y nadie podrá apartarlas.</p></section>
   </>;
