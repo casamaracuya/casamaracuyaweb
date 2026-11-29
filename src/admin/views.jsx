@@ -235,18 +235,35 @@ export function Calendario() {
 /* ---------- HUÉSPEDES ---------- */
 export function Huespedes() {
   const { S, role, openSheet } = useMC();
-  const [q, setQ] = useState("");
-  const list = Object.entries(S.guests).filter(([, g]) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()) || (g.city || "").toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const [q, setQ] = useState(""); const [tipo, setTipo] = useState("huespedes");
+  // Huésped = ya confirmó alguna vez (pagó o vino). Quien solo pidió fechas es un interesado: no se mezcla con los clientes.
+  const resDe = {}; S.reservas.forEach(r => { (resDe[r.g] = resDe[r.g] || []).push(r); });
+  const esHuesped = id => { const rs = resDe[id] || []; return !rs.length || rs.some(r => ["confirmada","casa","finalizada"].includes(r.state) || r.paid > 0); };
+  const todos = Object.entries(S.guests); const nH = todos.filter(([id]) => esHuesped(id)).length;
+  // En qué está cada uno: en la casa, por llegar o cuántas veces vino y cuándo fue la última.
+  const estado = id => { const rs = resDe[id] || [];
+    if (rs.some(r => r.state === "casa")) return "En casa ahora";
+    const prox = rs.filter(r => r.state === "confirmada" && r.in >= TODAY).sort((a, b) => a.in < b.in ? -1 : 1)[0];
+    if (prox) return `Llega el ${fdate(prox.in)}`;
+    if (rs.some(r => r.state === "pre" && r.paid > 0)) return "Abonó · falta pagar el resto";
+    const fue = rs.filter(r => r.state === "finalizada").sort((a, b) => a.out < b.out ? 1 : -1);
+    if (fue.length) { const d = parse(fue[0].out); return `Vino ${fue.length === 1 ? "1 vez" : `${fue.length} veces`} · última vez en ${MESL[d.getMonth()]}${d.getFullYear() !== parse(TODAY).getFullYear() ? ` de ${d.getFullYear()}` : ""}`; }
+    return rs.length && !esHuesped(id) ? `Pidió fechas ${ago(Math.max(...rs.map(r => r.created || 0)))}` : ""; };
+  const nq = norm(q.trim());
+  const list = todos.filter(([id]) => tipo === "todos" || (tipo === "huespedes") === esHuesped(id))
+    .filter(([, g]) => !nq || norm(g.name).includes(nq) || norm(g.city).includes(nq)).sort((a, b) => a[1].name.localeCompare(b[1].name));
   return <>
     <Head title="Huéspedes" lead={role === "cocina" ? "Alergias y gustos de cada huésped. Anota lo que más les gustó para la próxima vez." : "La ficha de cada persona: lo que le gusta, sus alergias y cuántas veces ha venido."} />
     <label className="search"><Icon n="search" c="s" /><span className="sr">Buscar huésped</span><input className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Buscar por nombre o ciudad" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></label>
+    <div style={{ marginTop: 12 }}><Seg value={tipo} onChange={setTipo} label="Quiénes" options={[["huespedes", `Huéspedes · ${nH}`], ["interesados", `Interesados · ${todos.length - nH}`], ["todos", "Todos"]]} /></div>
+    {tipo === "interesados" && <p className="sec-f">Personas que pidieron fechas pero todavía no han confirmado. Pasan solas a Huéspedes cuando pagan.</p>}
     <section className="sec"><div className="group inset-av">{list.length ? list.map(([id, g]) =>
       <button key={id} className="row press" onClick={() => openSheet("guest", { id })}>
         <span className="avatar m" style={{ background: "var(--accent-bg)", color: "var(--accent-ink)" }}>{initials(g.name)}</span>
-        <span className="grow"><span className="t">{g.name}</span><span className="st">{g.city}{g.visits > 1 ? ` · ${g.visits} visitas` : ""}</span></span>
+        <span className="grow"><span className="t">{g.name}</span><span className="st">{[estado(id), g.city].filter(Boolean).join(" · ")}</span></span>
         <span className="tags" style={{ justifyContent: "flex-end" }}>{g.birthday && nextBirthday(g.birthday).days <= 14 && <span className="tag gold"><Icon n="gift" c="xs" w="f" />Cumple</span>}{g.visits > 1 && <span className="tag good"><Icon n="heart" c="xs" w="f" />Vuelve</span>}{(g.allergies || []).length > 0 && <span className="tag warn">Alergia</span>}</span>
         <Icon n="chev" c="s chev" />
-      </button>) : <Empty icon="search">{q.trim() ? "No encontramos a nadie con ese nombre." : "Todavía no hay huéspedes. Aparecen solos con cada solicitud."}</Empty>}</div></section>
+      </button>) : <Empty icon="search">{q.trim() ? "No encontramos a nadie con ese nombre." : tipo === "interesados" ? "No hay interesados sin confirmar." : "Todavía no hay huéspedes. Aparecen solos cuando confirman su primera reserva."}</Empty>}</div></section>
     {can(role, "datosHuesped") && <div className="btns"><button className="btn plain press" onClick={() => openSheet("newGuest")}><Icon n="plus" />Agregar un huésped</button></div>}
   </>;
 }
