@@ -64,7 +64,7 @@
 .dz-tr.h{align-items:end; padding:0 0 10px; border-bottom:1.3px solid var(--dz-ink)}
 .dz-tr.last{border-bottom:1.3px solid var(--dz-ink)}
 .dz-tr .n{text-align:right; white-space:nowrap}
-.dz-tr .n.empty{color:var(--dz-ink3)}
+.dz-tr .n.sin-precio{color:var(--dz-ink3)}
 .dz-tr .pk{display:block; font:400 26px/1 var(--dz-serif); letter-spacing:-.01em; margin-top:6px}
 .dz-tr .pk em{font-weight:300}
 .dz-total{display:flex; align-items:baseline; justify-content:space-between; padding:18px 0 22px; border-bottom:1px dotted var(--dz-dash)}
