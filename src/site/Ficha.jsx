@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import SignaturePad from "signature_pad";
 import { FICHA, OPCIONES, NORMAS_VERSION } from "./ficha-data.js";
+import { NORMAS } from "./normas-data.js";
 import { WHATSAPP } from "../lib/contacto.js";
 
 // La ficha de registro en «Mi reserva» (SPEC-portal-huesped.md). Es la misma ficha de
@@ -258,7 +259,7 @@ function P5({ t, F, lang, f, guardar, ...rest }) {
 // 6 · Normas y firma con el dedo (signature_pad). La firma se manda como PNG de 600 px de
 // ancho; la base revisa que sea PNG, que el nombre y el C.I. sean los de la ficha, y guarda
 // la huella de la ficha (portal_firmar, 0020).
-function P6({ t, F, f, guardar, ...rest }) {
+function P6({ t, F, f, lang, guardar, ...rest }) {
   const [acepto, setAcepto] = useState(false);
   const [nombre, setNombre] = useState(f.nombre || "");
   const [doc, setDoc] = useState(f.documento || "");
@@ -274,7 +275,9 @@ function P6({ t, F, f, guardar, ...rest }) {
   return <Form onSubmit={firmar}>
     <div className="wide mr-rules">
       <p>{F.declara}</p>
-      <ol>{F.normas.map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ol>
+      {/* Las normas completas, las mismas de /normas y del PDF: lo que se firma es todo, no un resumen. */}
+      {(NORMAS[lang] || NORMAS.es).parts.map((pt, k, all) => <div key={pt.id} className="mr-rules-part"><h4>{pt.n} · {pt.h}</h4>
+        <ol start={1 + all.slice(0, k).reduce((n, x) => n + x.rules.length, 0)}>{pt.rules.map(([h, ls]) => <li key={h}><b>{h}.</b> {ls.map((l, i) => <span key={i} dangerouslySetInnerHTML={{ __html: (i ? " " : "") + l }} />)}</li>)}</ol></div>)}
     </div>
     <label className="mr-check wide"><input type="checkbox" checked={acepto} onChange={e => setAcepto(e.target.checked)} /> {t.acepto}</label>
     <Campo id="s-nombre" label={t.tuNombre}><input id="s-nombre" autoComplete="name" value={nombre} maxLength={120} onChange={e => setNombre(e.target.value)} /></Campo>

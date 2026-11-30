@@ -81,6 +81,12 @@
 .dz-note.dz-small{font-size:11px; line-height:1.45}
 .dz-normas{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px}
 .dz-calc-sub{margin:0; font-size:11px; color:var(--dz-ink2); font-style:italic}
+.dz-rule{display:grid; grid-template-columns:22px minmax(0,1fr); gap:8px; font-size:10.5px; line-height:1.45}
+.dz-rules2{column-count:2; column-gap:26px}
+.dz-rules2 .dz-rule{break-inside:avoid; margin-bottom:9px}
+.dz-rule .num{font:400 14px/1.2 var(--dz-serif); color:var(--dz-green)}
+.dz-rule b.t{display:block; font-size:11px; margin-bottom:2px}
+.dz-rule p{margin:0 0 2px}
 .dz-calc small{color:var(--dz-ink2); font-size:11px}
 .dz-calc.tot{border-top:1px solid var(--dz-line); padding-top:8px; font-weight:700}
 .dz-inc{display:grid; gap:22px}

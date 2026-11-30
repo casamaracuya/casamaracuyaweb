@@ -27,6 +27,7 @@ export const NORMAS = {
           "<b>Check-in:</b> a partir de las 3:00 PM.",
           "<b>Check-out:</b> hasta las 11:00 AM. Agradecemos la puntualidad en el check-out para permitir que nuestro equipo prepare la casa con los estándares de excelencia para los siguientes huéspedes."]],
         ["Políticas de reservación y cancelación", [
+          "La reserva debe hacerse con un mínimo de 24 horas de anticipación a la llegada.",
           "La reserva se confirma con la cancelación del 100% del monto total. De no realizarse el pago, la fecha quedará automáticamente disponible.",
           "Las tarifas no son reembolsables.",
           "Se permiten cambios de fecha informando con un mínimo de 15 días de anticipación a la llegada. La nueva fecha quedará sujeta a la disponibilidad futura de la casa."]],
@@ -97,6 +98,7 @@ export const NORMAS = {
           "<b>Check-in:</b> from 3:00 PM.",
           "<b>Check-out:</b> by 11:00 AM. We appreciate a punctual check-out so our team can prepare the house to our standards of excellence for the next guests."]],
         ["Booking and cancellation policy", [
+          "Bookings must be made at least 24 hours before arrival.",
           "A booking is confirmed upon payment of 100% of the total amount. If payment is not made, the date automatically becomes available again.",
           "Rates are non-refundable.",
           "Date changes are allowed with at least 15 days' notice before arrival. The new date is subject to the house's availability."]],

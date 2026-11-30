@@ -863,6 +863,11 @@ footer .legal .dot{color:var(--accent);margin:0 .35em}
 .mr-rules p{margin:0 0 8px}
 .mr-rules ol{margin:0;padding-left:1.2em;display:grid;gap:6px}
 .mr-rules b{color:var(--ink)}
+/* Las 17 normas completas: caja con su propia barra para no alargar la página. */
+.mr-rules{max-height:min(60vh,520px);overflow:auto;overscroll-behavior:contain}
+.mr-rules-part{margin-top:12px}
+.mr-rules-part h4{margin:0 0 6px;font:600 .78rem/1.3 var(--sans,inherit);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.mr-rules-part ol{padding-left:1.6em}
 .mr-sign{display:grid;gap:8px}
 .mr-sign-head{display:flex;justify-content:space-between;align-items:center}
 .mr-canvas{position:relative;height:200px;border-radius:18px;border:2px dashed var(--line);background:#fff;overflow:hidden}
