@@ -23,7 +23,8 @@ export default function Site({ lang = "es" }) {
   const [today, setToday] = useState("");
   // Anti-spam: hora en que se mostró el formulario y un campo trampa que solo llenan los robots.
   const shownAt = useRef(0); const trap = useRef(null);
-  useEffect(() => { setToday(todayISO()); shownAt.current = Date.now(); }, []);
+  // Las reservas se hacen con al menos 24 horas de anticipación (normas, 02): la llegada más temprana es mañana.
+  useEffect(() => { const d = new Date(todayISO() + "T12:00:00"); d.setDate(d.getDate() + 1); setToday(d.toISOString().slice(0, 10)); shownAt.current = Date.now(); }, []);
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState(0); // pregunta abierta (0 = ninguna)
   const [f, setF] = useState(EMPTY_FORM);

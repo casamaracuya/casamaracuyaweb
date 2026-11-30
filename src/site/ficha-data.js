@@ -10,7 +10,7 @@ export const OPCIONES = {
 };
 
 // Versión de las normas: queda guardada con cada firma del portal (0020). Si cambian las normas, cámbiala.
-export const NORMAS_VERSION = "2026-11-24";
+export const NORMAS_VERSION = "2026-11-30";
 
 export const FICHA_PDF = { es: "/ficha-registro-casa-maracuya.pdf", en: "/guest-registration-casa-maracuya.pdf" };
 
@@ -45,7 +45,7 @@ export const FICHA = {
       ["Cuidado patrimonial", "acepta la responsabilidad por el cuidado de las instalaciones y antigüedades (más de 200 años). Cualquier daño o faltante será cargado a la cuenta."],
       ["Seguridad", "es obligatoria la supervisión directa de niños y mascotas en la caminería estilo muelle frente al mar y en la piscina. Prohibidos los recipientes de vidrio en el área de piscina. Los vasos Yeti extraviados tienen un cargo de $100 USD c/u."],
       ["Mascotas", "son bienvenidas, pero no está permitido que duerman en las camas."],
-      ["Gastronomía", "las comidas se coordinan con el equipo con 24 horas de anticipación."]
+      ["Gastronomía", "todas las comidas se planifican con el equipo el día anterior."]
     ],
     firmaPdf: "Firma del huésped titular", recibido: "Recibido por (Casa Maracuyá)", fecha: "Fecha"
   },
@@ -79,7 +79,7 @@ export const FICHA = {
       ["Caring for the heritage", "accepts responsibility for the care of the house and its antiques (over 200 years old). Any damage or missing item will be charged to the account."],
       ["Safety", "direct supervision of children and pets is mandatory on the seafront boardwalk and at the pool. No glass containers in the pool area. Lost Yeti tumblers are charged at $100 USD each."],
       ["Pets", "they are welcome, but they are not allowed to sleep on the beds."],
-      ["Meals", "meals are arranged with the team 24 hours in advance."]
+      ["Meals", "all meals are planned with the team the day before."]
     ],
     firmaPdf: "Main guest signature", recibido: "Received by (Casa Maracuyá)", fecha: "Date"
   }

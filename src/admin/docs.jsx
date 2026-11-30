@@ -5,6 +5,7 @@ import { useMC, Icon, Seg } from "./ui.jsx";
 import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
 import { T as WEB } from "../site/i18n.js";
+import { NORMAS } from "../site/normas-data.js";
 import { METODOS } from "./util.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
@@ -164,16 +165,6 @@ function Horizon() {
   </svg>;
 }
 const hoja = (p, total) => total > 1 ? ` · Hoja ${p + 1} de ${total}` : "";
-// Las normas de la ficha (las que firma el cliente), en una línea cada una para que la cotización quepa en 2 hojas.
-const NORMAS_CORTAS = [
-  ["Capacidad", "máximo 12 personas; solo pernoctan las registradas."],
-  ["Horarios", "check-in 3:00 PM · check-out 11:00 AM · servicio de 7:30 AM a 9:30 PM."],
-  ["Cuidado", "la casa tiene antigüedades de más de 200 años: daños o faltantes se cargan a la cuenta."],
-  ["Seguridad", "niños y mascotas siempre acompañados en el muelle y la piscina; sin vidrio en la piscina."],
-  ["Mascotas", "son bienvenidas, pero no duermen en las camas."],
-  ["Comidas", "se coordinan con el equipo con 24 horas de anticipación."],
-  ["Bebés", "hasta 2 menores de 3 años no pagan; del tercero en adelante cuentan como persona."]
-];
 export function budgetSpec(b) {
   const both = b.paquetes.length > 1; const p0 = b.paquetes[0];
   const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},150px)` };
@@ -199,6 +190,12 @@ export function budgetSpec(b) {
       `Paga el total por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante por WhatsApp.`,
       "Te llega por correo tu código de reserva y el acceso a «Mi reserva», donde llenas la ficha de registro y firmas las normas desde el celular."]
       .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div> })),
+    // Política de cancelación: con el mismo estilo de las demás secciones del documento.
+    { key: "ph", gap: 22, keep: true, el: <div className="dz-sec"><h2>Política de <em>cancelación</em></h2><span className="rule" /></div> },
+    ...["La reserva se confirma con el pago del 100 % y debe hacerse con al menos 24 horas de anticipación.",
+      "Las tarifas no son reembolsables.",
+      "Se permiten cambios de fecha avisando con un mínimo de 15 días antes de la llegada, sujetos a disponibilidad."]
+      .map((t, i, a) => ({ key: `p${i}`, gap: i ? 6 : 10, keep: i < a.length - 1, el: <p className="dz-note">{t}</p> })),
     // Cómo se arma el precio
     ...(b.paquetes.some(p => (b.desglose?.[p] || []).length) ? [{ key: "ch", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo se arma <em>el precio</em></h2><span className="rule" /></div> },
       { key: "cm", gap: 8, keep: true, el: <p className="dz-calc-sub">{b.moneda}</p> },
@@ -208,16 +205,19 @@ export function budgetSpec(b) {
         <div className="dz-calc tot"><span>Total{both ? ` Experiencia ${PLAN[p].short}` : ""}</span><span className="n">$ {fmtN(b.totals[p])}</span></div></div> }))] : []),
     // Qué incluye (el mismo texto de la página web)
     { key: "ih", gap: 22, keep: true, el: <div className="dz-sec"><h2>Qué <em>incluye</em></h2><span className="rule" /></div> },
-    { key: "inc", gap: 8, keep: true, el: <div className="dz-inc" style={{ gridTemplateColumns: `repeat(${b.paquetes.length},minmax(0,1fr))` }}>{b.paquetes.map(p => { const w = WEB.es, k = p === "plena" ? "p2" : "p1";
+    { key: "inc", gap: 8, el: <div className="dz-inc" style={{ gridTemplateColumns: `repeat(${b.paquetes.length},minmax(0,1fr))` }}>{b.paquetes.map(p => { const w = WEB.es, k = p === "plena" ? "p2" : "p1";
       return <div key={p}><div className="dz-eyebrow">{w[`${k}.title`]}</div><b>{w[`${k}.sub`]}</b>
         <ul>{["l1","l2","l3","l4"].map(l => w[`${k}.${l}`] && <li key={l}>{w[`${k}.${l}`]}</li>)}</ul><small>{w[`${k}.out`]}</small></div>; })}
       <p className="dz-calc-sub" style={{ gridColumn: "1 / -1" }}>{both ? "En los dos" : "Además"}: {WEB.es["inc.d4"].charAt(0).toLowerCase() + WEB.es["inc.d4"].slice(1)}</p></div> },
     ...(b.notas.length ? [{ key: "nh", gap: 30, keep: true, el: <div className="dz-sec"><h2>Notas</h2><span className="rule" /></div> },
       ...b.notas.map((n, i) => ({ key: `n${i}`, gap: i ? 6 : 10, el: <p className="dz-note">{n}</p> }))] : []),
-    // Normas de la casa: las mismas que el cliente firma en «Mi reserva».
-    { key: "qh", gap: 18, keep: true, el: <div className="dz-sec"><h2>Normas <em>de la casa</em></h2><span className="rule" /></div> },
-    { key: "q", gap: 10, el: <div><div className="dz-normas">{NORMAS_CORTAS.map(([k, t]) => <p key={k} className="dz-note dz-small"><b>{k}:</b> {t}</p>)}</div>
-      <p className="dz-calc-sub" style={{ marginTop: 8 }}>Las normas completas las lee y firma el titular en «Mi reserva» antes de llegar.</p></div> }
+    // Normas de la casa completas: las mismas de la página /normas y las que el cliente firma en «Mi reserva».
+    { key: "qh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Normas <em>de la casa</em></h2><span className="rule" /></div> },
+    // Cada parte en un solo bloque a dos columnas: el texto completo, sin cortar ninguna norma, en menos hojas.
+    ...NORMAS.es.parts.map((pt, k, all) => { const n0 = all.slice(0, k).reduce((n, x) => n + x.rules.length, 0);
+      return { key: `qp${k}`, gap: k ? 14 : 8, el: <div><div className="dz-eyebrow" style={{ marginBottom: 8 }}>{pt.n} · {pt.h}</div>
+        <div className="dz-rules2">{pt.rules.map(([h, ls], i) => <div key={h} className="dz-rule"><span className="num">{String(n0 + i + 1).padStart(2, "0")}</span>
+          <div><b className="t">{h}</b>{ls.map((l, x) => <p key={x} dangerouslySetInnerHTML={{ __html: l }} />)}</div></div>)}</div></div> }; })
   ];
   const shell = (p, total, children) => <div className="dz" key={p}>
     <Frame />
@@ -323,6 +323,7 @@ export function BudgetSheet({ res }) {
     if (f.in < TODAY) aviso.push("La llegada ya pasó: revisa las fechas.");
     else { const c = cupo(S, f.in, f.out, res || null);
       if (!c.free) aviso.push(`Esas fechas ya están ocupadas.${c.alt.length ? ` Lo más cerca libre, con las mismas noches: ${c.alt.map(a => frange(a.in, a.out)).join(", ")}.` : ""}`); }
+    if (f.in === TODAY) aviso.push("La reserva debe hacerse con al menos 24 horas de anticipación: la llegada no puede ser hoy.");
     if (b0.rows.some(r => season(r.key) === "alta") && b0.noches < MIN_ALTA) aviso.push(`En temporada alta el mínimo es de ${MIN_ALTA} noches.`);
   }
   // Si cambia algo de lo que se cobra, la cotización anterior ya no vale: al descargar sale un código nuevo.
