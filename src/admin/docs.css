@@ -75,7 +75,7 @@
 
 .dz-note{position:relative; padding-left:18px; font-size:12px}
 /* Cotización detallada: foto, cómo se arma el precio, qué incluye y cómo reservar. */
-.dz-photo img{display:block; width:100%; height:125px; object-fit:cover; border-radius:14px}
+.dz-photo img{display:block; width:100%; height:95px; object-fit:cover; border-radius:14px}
 .dz-calc{display:grid; grid-template-columns:minmax(0,1fr) 130px; gap:16px; font-size:12px; padding:2px 0}
 .dz-calc .n{text-align:right; white-space:nowrap}
 .dz-note.dz-small{font-size:11px; line-height:1.45}
@@ -87,6 +87,8 @@
 .dz-rule .num{font:400 14px/1.2 var(--dz-serif); color:var(--dz-green)}
 .dz-rule b.t{display:block; font-size:11px; margin-bottom:2px}
 .dz-rule p{margin:0 0 2px}
+.dz-contact{margin:0; font-size:11.5px; color:var(--dz-ink2)}
+.dz-contact b{color:var(--dz-ink); font-weight:600}
 .dz-calc small{color:var(--dz-ink2); font-size:11px}
 .dz-calc.tot{border-top:1px solid var(--dz-line); padding-top:8px; font-weight:700}
 .dz-inc{display:grid; gap:22px}
