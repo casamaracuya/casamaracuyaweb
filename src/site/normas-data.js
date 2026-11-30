@@ -10,8 +10,8 @@ export const NORMAS = {
     titleEm: "Casa Maracuyá!",
     sub: "Tu refugio de historia, confort y mar en Adícora",
     welcome: [
-      "Nos llena de alegría abrirles las puertas de nuestro hogar. Casa Maracuyá no es solo un lugar para descansar; es una joya viva con historia, donde el encanto del pasado se combina con la belleza y la brisa de nuestro mar. Cada rincón ha sido pensado para brindarles una experiencia inolvidable de serenidad, gastronomía y desconexión.",
-      "Les invitamos a disfrutar de cada espacio con el mismo amor y cuidado con el que lo hemos preparado para ustedes. Para garantizar su seguridad, el bienestar del grupo y la preservación de nuestro patrimonio, les pedimos consultar las siguientes normas y políticas operativas."
+      "Nos llena de alegría abrirte las puertas de nuestro hogar. Casa Maracuyá no es solo un lugar para descansar; es una joya viva con historia, donde el encanto del pasado se combina con la belleza y la brisa de nuestro mar. Cada rincón ha sido pensado para brindarte una experiencia inolvidable de serenidad, gastronomía y desconexión.",
+      "Te invitamos a disfrutar de cada espacio con el mismo amor y cuidado con el que lo hemos preparado para ti. Para garantizar tu seguridad, el bienestar del grupo y la preservación de nuestro patrimonio, te pedimos consultar las siguientes normas y políticas operativas."
     ],
     rulesT: "Normas, políticas y cuidado de la casa",
     keyT: "Lo esencial",
@@ -28,7 +28,7 @@ export const NORMAS = {
           "<b>Check-out:</b> hasta las 11:00 AM. Agradecemos la puntualidad en el check-out para permitir que nuestro equipo prepare la casa con los estándares de excelencia para los siguientes huéspedes."]],
         ["Políticas de reservación y cancelación", [
           "La reserva debe hacerse con un mínimo de 24 horas de anticipación a la llegada.",
-          "La reserva se confirma con la cancelación del 100% del monto total. De no realizarse el pago, la fecha quedará automáticamente disponible.",
+          "La reserva se confirma con el pago del 100% del monto total. De no realizarse el pago, la fecha quedará automáticamente disponible.",
           "Las tarifas no son reembolsables.",
           "Se permiten cambios de fecha informando con un mínimo de 15 días de anticipación a la llegada. La nueva fecha quedará sujeta a la disponibilidad futura de la casa."]],
         ["Capacidad máxima y ocupación", [
@@ -40,7 +40,7 @@ export const NORMAS = {
       ] },
       { id: "patrimonio", n: "II", h: "Valor histórico, seguridad y cuidado del patrimonio", rules: [
         ["Aprecio por el valor histórico y cuidado de la casa", [
-          "Casa Maracuyá alberga una valiosa historia de antigüedad; en ella encontrarán piezas y objetos decorativos que datan de más de 200 años. Les invitamos a valorar y tratar con delicadeza cada objeto, mueble e instalación, entendiendo que forman parte de la identidad de la casa."]],
+          "Casa Maracuyá alberga una valiosa historia de antigüedad; en ella encontrarás piezas y objetos decorativos que datan de más de 200 años. Te invitamos a valorar y tratar con delicadeza cada objeto, mueble e instalación, entendiendo que forman parte de la identidad de la casa."]],
         ["Seguridad en la caminería costera y áreas exteriores", [
           "Como parte de nuestro atractivo histórico, contamos con una caminería de madera estilo muelle ubicada justo frente al mar. Debido a que se encuentra a cierta altura sobre un rompeolas de piedras y protegida por una cerca baja con cuerdas, es de carácter obligatorio la <b>supervisión permanente y directa de niños y mascotas</b> en esta área. La casa no se hace responsable por accidentes derivados del descuido en dicha zona."]],
         ["Seguridad en el área de la piscina", [
@@ -54,23 +54,23 @@ export const NORMAS = {
           "La lencería de cama, las toallas (de baño y piscina), los dispositivos electrónicos y el mobiliario en general deben ser devueltos en perfecto estado.",
           "Cualquier daño, mancha irreparable o extravío de objetos decorativos, equipos o lencería será cargado a la cuenta del huésped por un valor acorde al precio de reemplazo o reparación en el mercado."]],
         ["Uso de vasos térmicos (Yeti)", [
-          "Los vasos térmicos estilo Yeti dispuestos para su confort son propiedad de la casa y deben ser devueltos al finalizar la estancia. En caso de pérdida o no devolución, se aplicará un cargo de <b>$100 USD por cada vaso</b>."]]
+          "Los vasos térmicos estilo Yeti dispuestos para tu confort son propiedad de la casa y deben ser devueltos al finalizar la estancia. En caso de pérdida o no devolución, se aplicará un cargo de <b>$100 USD por cada vaso</b>."]]
       ] },
       { id: "convivencia", n: "III", h: "Convivencia, experiencia y servicios boutique", rules: [
         ["Horarios de atención del personal", [
-          "Nuestro equipo de servicio estará complacido de atenderles y asistirles en un horario de 7:30 AM a 9:30 PM."]],
+          "Nuestro equipo de servicio estará complacido de atenderte y asistirte en un horario de 7:30 AM a 9:30 PM."]],
         ["Planificación gastronómica", [
-          "Para coordinar la compra de insumos frescos y ofrecerles el mejor servicio de cocina, todas las comidas deben planificarse con el equipo el día anterior."]],
+          "Para coordinar la compra de insumos frescos y ofrecerte el mejor servicio de cocina, todas las comidas deben planificarse con el equipo el día anterior."]],
         ["Política libre de humo", [
           "Por la conservación de la casa y el confort de todos, está prohibido fumar dentro de las habitaciones y áreas cerradas. Se permite fumar únicamente en las áreas abiertas al aire libre, haciendo uso de los ceniceros."]],
         ["Niveles de ruido y horarios de descanso", [
           "Agradecemos moderar el volumen de la música a partir de las 11:00 PM para garantizar un ambiente de paz y respetar la tranquilidad del entorno."]],
         ["Uso responsable de agua y energía", [
-          "Adícora es un paraíso natural con recursos valiosos. Les pedimos hacer un uso consciente del agua dulce y mantener cerradas las puertas y ventanas mientras el aire acondicionado esté encendido."]],
+          "Adícora es un paraíso natural con recursos valiosos. Te pedimos hacer un uso consciente del agua dulce y mantener cerradas las puertas y ventanas mientras el aire acondicionado esté encendido."]],
         ["Pertenencias de valor", [
           "Casa Maracuyá no se hace responsable por la pérdida o extravío de dinero u objetos de valor dejados sin custodia en las áreas comunes."]],
         ["Propinas al personal", [
-          "Las propinas no están incluidas en las tarifas de la casa. Si desean premiar la atención de nuestro equipo, queda totalmente a la discreción y voluntariedad de su grupo."]]
+          "Las propinas no están incluidas en las tarifas de la casa. Si deseas premiar la atención de nuestro equipo, queda totalmente a tu discreción y la de tu grupo."]]
       ] }
     ]
   },

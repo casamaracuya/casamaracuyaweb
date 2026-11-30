@@ -6,6 +6,9 @@ import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season,
 import { useNavigate } from "react-router-dom";
 import { T as WEB } from "../site/i18n.js";
 import { NORMAS } from "../site/normas-data.js";
+import { WHATSAPP, EMAIL } from "../lib/contacto.js";
+// +58 424 221 5166
+const WA_TXT = `+${WHATSAPP.slice(0, 2)} ${WHATSAPP.slice(2, 5)} ${WHATSAPP.slice(5, 8)} ${WHATSAPP.slice(8)}`;
 import { METODOS } from "./util.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
@@ -174,11 +177,11 @@ export function budgetSpec(b) {
   const last = b.rows.length - 1;
   const blocks = [
     { key: "foto", gap: 36, el: <div className="dz-photo"><img src="/fotos/piscina-casa.webp" alt="Casa Maracuyá frente al mar" /></div> },
-    { key: "who", gap: 26, el: <section className="dz-who">
+    { key: "who", gap: 20, el: <section className="dz-who">
       <div><div className="dz-eyebrow">Preparado para</div><div className="name">{b.nombre || "—"}</div></div>
       <div className="dz-boxes">{b.boxes.map(x => <div key={x.k}><div className="dz-eyebrow">{x.k}</div><b>{x.v}</b>{x.s && <small>{x.s}</small>}</div>)}</div>
     </section> },
-    { key: "sec", gap: 28, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
+    { key: "sec", gap: 22, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
     { key: "th", gap: 16, keep: true, el: thead },
     ...b.rows.map((r, i) => ({ key: `r${i}`, cont: "th", keep: i === last, el: <div className={`dz-tr ${i === last ? "last" : ""}`} style={cols}><span>{r.label}</span>
       {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n">$ {fmtN(r.vals[p])}</span>)}</div> })),
@@ -186,10 +189,12 @@ export function budgetSpec(b) {
       <div className="nums">{b.paquetes.map(p => <span key={p}><b>{fmtN(b.totals[p])}</b><small>USD</small></span>)}</div></div> },
     // Cómo reservar
     { key: "rh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo <em>reservar</em></h2><span className="rule" /></div> },
-    ...[`Confírmanos tus fechas por WhatsApp: te las apartamos mientras haces el pago.`,
-      `Paga el total por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante por WhatsApp.`,
+    ...[`Confírmanos tus fechas por WhatsApp: te las apartamos por 24 horas mientras haces el pago.`,
+      `Te enviamos los datos de pago por WhatsApp. Paga el total por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante.`,
       "Te llega por correo tu código de reserva y el acceso a «Mi reserva», donde llenas la ficha de registro y firmas las normas desde el celular."]
-      .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div> })),
+      .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div>
+        <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div>
+        {i === a.length - 1 && <p className="dz-contact" style={{ marginTop: 8 }}>WhatsApp <b>{WA_TXT}</b> · <b>{EMAIL}</b> · casa-maracuya.com</p>}</div> })),
     // Política de cancelación: con el mismo estilo de las demás secciones del documento.
     { key: "ph", gap: 22, keep: true, el: <div className="dz-sec"><h2>Política de <em>cancelación</em></h2><span className="rule" /></div> },
     ...["La reserva se confirma con el pago del 100 % y debe hacerse con al menos 24 horas de anticipación.",
@@ -213,6 +218,7 @@ export function budgetSpec(b) {
       ...b.notas.map((n, i) => ({ key: `n${i}`, gap: i ? 6 : 10, el: <p className="dz-note">{n}</p> }))] : []),
     // Normas de la casa completas: las mismas de la página /normas y las que el cliente firma en «Mi reserva».
     { key: "qh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Normas <em>de la casa</em></h2><span className="rule" /></div> },
+    { key: "qw", gap: 8, keep: true, el: <p className="dz-calc-sub">Son las mismas que lees y firmas en «Mi reserva». También puedes leerlas en grande en casa-maracuya.com/normas.</p> },
     // Cada parte en un solo bloque a dos columnas: el texto completo, sin cortar ninguna norma, en menos hojas.
     ...NORMAS.es.parts.map((pt, k, all) => { const n0 = all.slice(0, k).reduce((n, x) => n + x.rules.length, 0);
       return { key: `qp${k}`, gap: k ? 14 : 8, el: <div><div className="dz-eyebrow" style={{ marginBottom: 8 }}>{pt.n} · {pt.h}</div>
@@ -226,7 +232,7 @@ export function budgetSpec(b) {
       <div className="r"><div className="dz-eyebrow">Cotización de estadía</div><h1>Presu<em>puesto</em></h1><div className="issued">Emitido el {longDate(b.emitido)}</div>{b.codigo && <div className="issued code">Código <b>{b.codigo}</b> · válida hasta el {longDate(b.vence)}</div>}</div>
     </header></> : <header className="dz-chead"><img src="/logo/logo-dorado.svg" alt="Maracuyá" /><div className="r"><div className="dz-eyebrow">Presupuesto · continuación</div><b>{b.nombre}</b></div></header>}
     <div className="dz-fill" data-fit>{children}</div>
-    <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Junto al Faro de Adícora, Falcón{hoja(p, total)}</p></footer>
+    <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Adícora, Falcón · WhatsApp {WA_TXT}{hoja(p, total)}</p></footer>
   </div>;
   return { shell, blocks, conts: { th: thead } };
 }
