@@ -1,5 +1,5 @@
 -- =====================================================================
---  Casa Maracuyá · Pruebas de la cotización en la web (migración 0031)
+--  Casa Maracuyá · Pruebas de la cotización en la web (migraciones 0031 y 0032)
 --
 --  Qué prueba: que guardar una cotización devuelva su id; que cualquiera con
 --  el enlace (id) vea solo esa cotización; que con un id inventado no se vea
@@ -8,8 +8,8 @@
 --  Es seguro correrlo en producción: todo pasa dentro de una transacción que
 --  SIEMPRE se deshace al final. Usa fechas del año 2099.
 --
---  Cómo correrlo: después de 0031, Supabase > SQL Editor > New query > pega todo > Run.
---  El resultado aparece como un mensaje que empieza por «PRUEBAS 0031».
+--  Cómo correrlo: después de 0032, Supabase > SQL Editor > New query > pega todo > Run.
+--  El resultado aparece como un mensaje que empieza por «PRUEBAS 0032».
 --  Si dice «0 fallas», todo está bien.
 -- =====================================================================
 begin;
@@ -24,7 +24,7 @@ declare r text;
 begin
   foreach r in array array['direccion','admin','recepcion','cocina'] loop
     insert into usuarios values (r, gen_random_uuid());
-    insert into auth.users (id, email) select id, 'prueba0031-' || r || '@prueba.invalid' from usuarios where rol = r;
+    insert into auth.users (id, email) select id, 'prueba0032-' || r || '@prueba.invalid' from usuarios where rol = r;
     update perfiles set roles = array[r]::rol_equipo[] where id = (select id from usuarios where rol = r);
   end loop;
 end $$;
@@ -85,7 +85,7 @@ begin
   select count(*) filter (where not ok), count(*) into fallas, total from resultados;
   select string_agg(format('%s %s · %s → %s (esperado: %s)', case when ok then 'OK   ' else 'FALLA' end, quien, prueba, obtuvo, espera), E'\n' order by n)
     into informe from resultados;
-  raise exception E'PRUEBAS 0031: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
+  raise exception E'PRUEBAS 0032: % pruebas, % fallas. Nada quedó guardado.\n%', total, fallas, informe;
 end $$;
 
 rollback;
