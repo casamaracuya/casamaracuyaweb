@@ -316,6 +316,12 @@ export async function portalFirmar(codigo, apellido, datos) {
   return ok(await supabase.rpc("portal_firmar", { p_codigo: codigo, p_apellido: apellido, p: datos }));
 }
 
+// La cotización completa que ve el cliente con el QR de su cotización (0031). Sin sesión.
+export async function leerCotizacion(id) {
+  if (!supabase) throw new Error("Sin conexión con la base de datos");
+  return ok(await supabase.rpc("cotizacion_publica", { p_id: id }));
+}
+
 export async function leerComprobante(token) {
   if (!supabase) throw new Error("Sin conexión con la base de datos");
   return ok(await supabase.rpc("leer_comprobante", { p_token: token }));

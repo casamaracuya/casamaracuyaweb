@@ -1,6 +1,7 @@
 User-agent: *
 Disallow: /admin
 Disallow: /comprobante
+Disallow: /cotizacion
 Disallow: /mi-reserva
 Disallow: /en/my-booking
 Sitemap: https://casa-maracuya.com/sitemap.xml

@@ -25,6 +25,10 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
 
+/cotizacion
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
 /mi-reserva
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store

@@ -207,3 +207,16 @@ textarea.ed-in{resize:vertical; min-height:64px; line-height:1.4}
 .side-doc{display:flex;align-items:center;gap:10px;margin:-6px 0 14px;min-height:44px;padding:0 16px;border:1px solid rgba(232,220,205,.28);border-radius:14px;background:none;color:var(--dock-ink);font:700 14.5px/1 var(--f-ui)}
 .side-doc:hover{background:rgba(232,220,205,.07)}
 .side-doc .i{color:var(--dock-ink2)}
+
+/* Cotización corta: las 4 notas en cuadrícula y el recuadro con enlace + QR a las normas. */
+.dz-notas4{display:grid; grid-template-columns:1fr 1fr; gap:10px 28px}
+.dz-notas4 p{margin:3px 0 0; font-size:11px; line-height:1.45}
+.dz-qrbox{display:grid; grid-template-columns:72px minmax(0,1fr); gap:16px; align-items:center; padding:10px 16px; border:1.2px solid var(--dz-green); border-radius:14px; color:var(--dz-ink); text-decoration:none}
+.dz-qrbox img{width:72px; height:72px; display:block}
+.dz-qrbox a{color:inherit; text-decoration:none}
+.dz-qr-falta{width:72px; height:72px; display:grid; place-items:center; text-align:center; border:1px dashed var(--dz-dash); border-radius:8px; font-size:9px; color:var(--dz-ink3); padding:4px}
+.dz-qrbox .url{display:block; font:400 18px/1.2 var(--dz-serif); margin:3px 0 3px; color:var(--dz-ink)}
+.dz-qrbox p{margin:0; font-size:10.5px; line-height:1.45}
+.dz-qrbox p b{font-weight:600}
+.dz.corta .dz-tr:not(.h){padding:7px 0}
+.dz.corta .dz-total{padding:12px 0 14px}
