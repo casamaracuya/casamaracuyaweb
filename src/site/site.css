@@ -880,3 +880,42 @@ footer .legal .dot{color:var(--accent);margin:0 .35em}
 .mr-group p{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
 .mr-group b{font:800 1.3rem/1.1 var(--f-body);color:var(--ink)}
 .mr-group .mr-link{justify-self:start}
+
+/* Cotización completa (/cotizacion?c=…): la página a la que lleva el QR de la cotización de una hoja. */
+.cot-page{background-color:var(--s-hero);padding-block:clamp(32px,6vw,72px)}
+.cot-page .wrap{max-width:880px;display:grid;gap:18px}
+.cot-hero h1{font-size:var(--step-3);line-height:1.02;margin-top:10px}
+.cot-hero h1 em,.cot-card h2 em{color:var(--hero-em)}
+.cot-hero .lede{margin-top:12px;font-size:var(--step-1)}
+.cot-vencida{margin-top:14px;padding:12px 16px;border-radius:14px;background:var(--sol);color:var(--alga);font-weight:600}
+.cot-fotos{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;height:clamp(240px,40vw,380px)}
+.cot-fotos img{width:100%;height:100%;object-fit:cover;border-radius:18px;min-width:0}
+.cot-fotos img:first-child{grid-row:1 / 3}
+.cot-fotos img:last-child{grid-column:2 / 4}
+.cot-card{background:var(--surface);border-radius:24px;padding:clamp(20px,3.6vw,36px);color:var(--ink);box-shadow:0 30px 60px -44px rgba(46,46,36,.5)}
+.cot-card h2{font-size:var(--step-2);margin-bottom:16px}
+.cot-tabla{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cot-tabla th,.cot-tabla td{padding:11px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.cot-tabla td,.cot-tabla thead th+th{padding-left:16px}
+.cot-tabla th[scope=row],.cot-tabla thead th:first-child{text-align:left;font-weight:500;white-space:normal}
+.cot-tabla thead th{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--green);border-bottom:1.5px solid var(--ink)}
+.cot-tabla tfoot th,.cot-tabla tfoot td{border-bottom:0;padding-top:16px;font-weight:700}
+.cot-tabla tfoot td{font:400 var(--step-1)/1 var(--f-display)}
+.cot-tabla small{font:600 .7rem var(--f-body)}
+.cot-notas{margin-top:14px;font-size:.92rem;color:var(--muted)}
+.cot-inc{display:grid;gap:22px}
+.cot-inc.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cot-inc h3{font-size:var(--step-1);margin:6px 0 8px}
+.cot-inc ul{padding-left:18px;display:grid;gap:4px}
+.cot-inc small{display:block;margin-top:10px;color:var(--muted);font-style:italic}
+.cot-sub{margin-top:16px;color:var(--muted);font-style:italic}
+.cot-notas4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+.cot-notas4 p:not(.eyebrow){margin-top:6px}
+@media (max-width:640px){
+  .cot-fotos{grid-template-columns:1fr 1fr;grid-template-rows:auto;height:auto}
+  .cot-fotos img{aspect-ratio:4/3;height:auto}
+  .cot-fotos img:first-child{grid-row:auto;grid-column:1 / 3;aspect-ratio:16/10}
+  .cot-fotos img:last-child{display:none}
+  .cot-tabla tfoot td{font-size:var(--step-0)}
+  .cot-inc.dos,.cot-notas4{grid-template-columns:1fr}
+}

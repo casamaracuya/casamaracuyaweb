@@ -10,6 +10,7 @@ import { WHATSAPP, EMAIL } from "../lib/contacto.js";
 // +58 424 221 5166
 const WA_TXT = `+${WHATSAPP.slice(0, 2)} ${WHATSAPP.slice(2, 5)} ${WHATSAPP.slice(5, 8)} ${WHATSAPP.slice(8)}`;
 import { METODOS } from "./util.js";
+import { NOTAS_CORTAS, NORMAS_URL, cotizacionUrl, qrDataUri } from "../lib/cotizacion.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
 // Siguen las plantillas aprobadas (A4, marco doble, sol en el horizonte).
@@ -81,7 +82,7 @@ export function usePaged(spec) {
   </>));
   const measureEl = <div className="dz-measure" ref={ref} aria-hidden="true">
     <div className="dz-ms">{spec.shell(0, 1, null)}{spec.shell(1, 2, null)}</div>
-    <div className="dz dz-mb">{B.map(b => <div key={b.key} data-b="" className="dz-b">{b.el}</div>)}
+    <div className={`dz dz-mb ${spec.cls || ""}`}>{B.map(b => <div key={b.key} data-b="" className="dz-b">{b.el}</div>)}
       {Object.entries(C).map(([k, el]) => <div key={`c-${k}`} data-c={k} className="dz-b">{el}</div>)}</div>
   </div>;
   return { sheets, measureEl, over };
@@ -125,7 +126,7 @@ async function printDoc(el, title, toast) {
   try { await document.fonts?.ready; } catch { /* sin API de fuentes */ }
   el.classList.add("exporting");
   // Los logos en SVG hacen fallar la conversión: mientras se arma el PDF van como PNG nítido.
-  const svgs = [...el.querySelectorAll('img[src$=".svg"]')].map(img => ({ img, src: img.getAttribute("src") }));
+  const svgs = [...el.querySelectorAll('img[src$=".svg"], img[src^="data:image/svg"]')].map(img => ({ img, src: img.getAttribute("src") }));
   const png = async (src, w, h) => { const im = new Image(); im.src = src; await im.decode();
     const k = 4, c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c.toDataURL("image/png"); };
@@ -137,6 +138,10 @@ async function printDoc(el, title, toast) {
       const c = await toCanvas(sheets[i], { width: W, height: H, pixelRatio: 2, backgroundColor: "#F8FBF0", fontEmbedCSS });
       if (i) pdf.addPage([W, H]);
       pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, H);
+      // La hoja va como imagen: los enlaces se agregan encima para que se puedan tocar en el PDF.
+      const s0 = sheets[i].getBoundingClientRect(), k = W / s0.width;
+      sheets[i].querySelectorAll("a[href^='http']").forEach(a => { const r = a.getBoundingClientRect();
+        pdf.link((r.left - s0.left) * k, (r.top - s0.top) * k, r.width * k, r.height * k, { url: a.href }); });
     }
     const name = `${title.replace(/[\\/:*?"<>|]+/g, "").trim()}.pdf`;
     const file = new File([pdf.output("blob")], name, { type: "application/pdf" });
@@ -168,7 +173,9 @@ function Horizon() {
   </svg>;
 }
 const hoja = (p, total) => total > 1 ? ` · Hoja ${p + 1} de ${total}` : "";
-export function budgetSpec(b) {
+// Cotización corta (la de todos los días): una hoja con el precio, las 4 notas que pidió Dirección
+// y un QR a la cotización completa en la web. La detallada (4 hojas) sigue disponible.
+export function budgetSpec(b, corta = false) {
   const both = b.paquetes.length > 1; const p0 = b.paquetes[0];
   const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},150px)` };
   const thead = <div className="dz-tr h" style={cols}><span className="dz-eyebrow">Noche</span>
@@ -176,8 +183,8 @@ export function budgetSpec(b) {
       : <span className="n dz-eyebrow">Tarifa</span>}</div>;
   const last = b.rows.length - 1;
   const blocks = [
-    { key: "foto", gap: 36, el: <div className="dz-photo"><img src="/fotos/piscina-casa.webp" alt="Casa Maracuyá frente al mar" /></div> },
-    { key: "who", gap: 20, el: <section className="dz-who">
+    ...(corta ? [] : [{ key: "foto", gap: 36, el: <div className="dz-photo"><img src="/fotos/piscina-casa.webp" alt="Casa Maracuyá frente al mar" /></div> }]),
+    { key: "who", gap: corta ? 40 : 20, el: <section className="dz-who">
       <div><div className="dz-eyebrow">Preparado para</div><div className="name">{b.nombre || "—"}</div></div>
       <div className="dz-boxes">{b.boxes.map(x => <div key={x.k}><div className="dz-eyebrow">{x.k}</div><b>{x.v}</b>{x.s && <small>{x.s}</small>}</div>)}</div>
     </section> },
@@ -187,6 +194,18 @@ export function budgetSpec(b) {
       {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n">$ {fmtN(r.vals[p])}</span>)}</div> })),
     { key: "tot", el: <div className="dz-total"><span className="dz-eyebrow">Total · {b.noches} {b.noches === 1 ? "noche" : "noches"}</span>
       <div className="nums">{b.paquetes.map(p => <span key={p}><b>{fmtN(b.totals[p])}</b><small>USD</small></span>)}</div></div> },
+    ...(corta ? [
+      { key: "kh", gap: 12, keep: true, el: <div className="dz-sec"><h2>Antes de <em>reservar</em></h2><span className="rule" /></div> },
+      { key: "kn", gap: 10, el: <div className="dz-notas4">{NOTAS_CORTAS.map(([t, x]) => <div key={t}><div className="dz-eyebrow">{t}</div><p>{x}</p></div>)}</div> },
+      ...(b.notas.length ? [{ key: "kx", gap: 14, el: <div>{b.notas.map((n, i) => <p key={i} className="dz-note" style={{ marginTop: i ? 4 : 0 }}>{n}</p>)}</div> }] : []),
+      { key: "kq", gap: 12, el: <div className="dz-qrbox">
+        {b.id ? <a href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer"><img src={qrDataUri(cotizacionUrl(b.id))} alt="Código QR a tu cotización completa" /></a>
+          : <span className="dz-qr-falta">El QR sale al descargar</span>}
+        <div><div className="dz-eyebrow">Tu cotización completa</div>
+          {b.id ? <a className="url" href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer">Ver en casa-maracuya.com</a> : <span className="url">Ver en casa-maracuya.com</span>}
+          <p>El precio noche a noche, lo que incluye tu plan y fotos de la casa.</p>
+          <p>Normas: <a href={NORMAS_URL} target="_blank" rel="noreferrer"><b>casa-maracuya.com/normas</b></a> · <b>{EMAIL}</b></p></div></div> },
+    ] : [
     // Cómo reservar
     { key: "rh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo <em>reservar</em></h2><span className="rule" /></div> },
     ...[`Confírmanos tus fechas por WhatsApp: te las apartamos por 24 horas mientras haces el pago.`,
@@ -224,8 +243,9 @@ export function budgetSpec(b) {
       return { key: `qp${k}`, gap: k ? 14 : 8, el: <div><div className="dz-eyebrow" style={{ marginBottom: 8 }}>{pt.n} · {pt.h}</div>
         <div className="dz-rules2">{pt.rules.map(([h, ls], i) => <div key={h} className="dz-rule"><span className="num">{String(n0 + i + 1).padStart(2, "0")}</span>
           <div><b className="t">{h}</b>{ls.map((l, x) => <p key={x} dangerouslySetInnerHTML={{ __html: l }} />)}</div></div>)}</div></div> }; })
+    ])
   ];
-  const shell = (p, total, children) => <div className="dz" key={p}>
+  const shell = (p, total, children) => <div className={`dz${corta ? " corta" : ""}`} key={p}>
     <Frame />
     {p === 0 ? <><Horizon /><header className="dz-bhead">
       <img src="/logo/logo-dorado.svg" alt="Maracuyá · Relaxing Getaway" />
@@ -234,7 +254,7 @@ export function budgetSpec(b) {
     <div className="dz-fill" data-fit>{children}</div>
     <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Adícora, Falcón · WhatsApp {WA_TXT}{hoja(p, total)}</p></footer>
   </div>;
-  return { shell, blocks, conts: { th: thead } };
+  return { shell, blocks, conts: { th: thead }, cls: corta ? "corta" : "" };
 }
 
 // Tarifa sugerida para una noche (vista Tarifas): el precio base weekend o midweek del plan,
@@ -334,8 +354,9 @@ export function BudgetSheet({ res }) {
   }
   // Si cambia algo de lo que se cobra, la cotización anterior ya no vale: al descargar sale un código nuevo.
   const key = JSON.stringify({ n: b0.nombre, i: b0.fechas ? f.in : "", o: b0.fechas ? f.out : "", ns: b0.noches, p: f.personas, t: b0.totals });
-  const b = saved && saved.key === key ? { ...b0, codigo: saved.codigo, vence: saved.vence } : b0;
-  const P = usePaged(budgetSpec(b));
+  const b = saved && saved.key === key ? { ...b0, id: saved.id, codigo: saved.codigo, vence: saved.vence } : b0;
+  const [formato, setFormato] = useState("corta");
+  const P = usePaged(budgetSpec(b, formato === "corta"));
   const setPrice = (p, k, v) => setF(x => ({ ...x, precios: { ...x.precios, [`${p}|${k}`]: v.replace(/[^\d.,]/g, "") } }));
   const setAll = (p, v) => setF(x => { const pr = { ...x.precios }; b.rows.forEach(r => { pr[`${p}|${r.key}`] = v.replace(/[^\d.,]/g, ""); }); return { ...x, precios: pr }; });
   const download = async () => {
@@ -349,7 +370,7 @@ export function BudgetSheet({ res }) {
         personas: f.personas || null, bebes: f.bebes || 0, notas: f.notas, basada_en: f.base, totales: b.totals,
         detalle: b.rows.map(r => ({ key: r.key, noche: r.label, ...r.vals })), reserva_id: res || null }); }, null);
       if (er || !q) return;
-      flushSync(() => setSaved({ key, codigo: q.codigo, vence: q.vence }));
+      flushSync(() => setSaved({ key, id: q.id, codigo: q.codigo, vence: q.vence }));
       toast(`Cotización ${q.codigo} guardada · vale 7 días`);
     }
     printDoc(holder.current, `Presupuesto Casa Maracuyá - ${b.nombre}`, toast).catch(e => { console.error("PDF", e); toast("No se pudo armar el PDF. Inténtalo de nuevo."); });
@@ -412,6 +433,8 @@ export function BudgetSheet({ res }) {
     </div>
     <div className="doc-prev">
     <section className="sec"><div className="sec-h">Así queda</div>
+      <Seg value={formato} onChange={setFormato} label="Formato de la cotización" options={[["corta", "Corta · una hoja"], ["detallada", "Detallada"]]} />
+      <p className="sec-f" style={{ marginBottom: 10 }}>{formato === "corta" ? "El precio, lo que hay que saber antes de reservar y un enlace con QR a las normas completas." : "Todo en el documento: cómo se arma el precio, qué incluye y las normas completas."}</p>
       <Sheets P={P} holder={holder} overMsg="Una nota es más larga que una hoja: divídela en varias líneas." />
       {b.falta && <div className="note"><Icon n="alert" c="s" w="f" /><span>Hay noches sin precio: salen con una raya.</span></div>}
       {b.codigo && <div className="note"><Icon n="check" c="s" w="b" /><span>Cotización <b>{b.codigo}</b> guardada. Vale hasta el {longDate(b.vence)}. Al cobrar, escribe este código y el panel trae lo que se cobra.</span></div>}

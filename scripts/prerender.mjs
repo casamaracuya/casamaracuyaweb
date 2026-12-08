@@ -91,6 +91,8 @@ const VIEWS = fs.readFileSync("src/admin/util.js", "utf8").match(/export const V
 fs.writeFileSync(path.join(DIST, "admin.html"), shell);
 // El comprobante (/comprobante?c=…): app vacía con código 200, para que el enlace del correo y de WhatsApp abra bien.
 fs.writeFileSync(path.join(DIST, "comprobante.html"), shell);
+// La cotización completa (/cotizacion?c=…), a la que lleva el QR del PDF: igual, app vacía con código 200.
+fs.writeFileSync(path.join(DIST, "cotizacion.html"), shell);
 // «Mi reserva» (/mi-reserva?c=…, /en/my-booking?c=…): igual, app vacía con código 200.
 fs.writeFileSync(path.join(DIST, "mi-reserva.html"), shell);
 fs.mkdirSync(path.join(DIST, "en"), { recursive: true });
