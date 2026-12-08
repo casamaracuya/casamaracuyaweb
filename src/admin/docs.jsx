@@ -368,7 +368,8 @@ export function BudgetSheet({ res }) {
       let q = null;
       const er = await act(async a => { q = await a.guardarCotizacion({ nombre: b.nombre, llegada: b.fechas ? f.in : null, salida: b.fechas ? f.out : null, noches: b.noches,
         personas: f.personas || null, bebes: f.bebes || 0, notas: f.notas, basada_en: f.base, totales: b.totals,
-        detalle: b.rows.map(r => ({ key: r.key, noche: r.label, ...r.vals })), reserva_id: res || null }); }, null);
+        detalle: b.rows.map(r => ({ key: r.key, noche: r.label, ...r.vals })), reserva_id: res || null,
+        armado: { moneda: b.moneda, desglose: b.desglose } }); }, null);
       if (er || !q) return;
       flushSync(() => setSaved({ key, id: q.id, codigo: q.codigo, vence: q.vence }));
       toast(`Cotización ${q.codigo} guardada · vale 7 días`);

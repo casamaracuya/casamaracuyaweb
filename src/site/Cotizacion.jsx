@@ -30,6 +30,8 @@ export default function Cotizacion() {
 
   const planes = d ? Object.keys(d.totales || {}).filter(k => PLAN[k]) : [];
   const both = planes.length > 1;
+  // Cómo se armó el precio en la cotización (tarifa base + adicionales); las cotizaciones viejas no lo traen.
+  const arm = d?.armado && Object.keys(d.armado.desglose || {}).length ? d.armado : null;
   const wa = d ? `${WA_URL}?text=${encodeURIComponent(`¡Hola! Quiero reservar con la cotización ${d.codigo}${d.llegada ? ` (${corta(d.llegada)})` : ""}.`)}` : WA_URL;
 
   return (
@@ -61,6 +63,15 @@ export default function Cotizacion() {
 
             <section className="cot-card">
               <h2>Cómo se arma <em>el precio</em></h2>
+              {arm && <>
+                {arm.moneda && <p className="cot-moneda">{arm.moneda}</p>}
+                <div className={`cot-arma ${both ? "dos" : ""}`}>{planes.map(k => <div key={k}>
+                  <p className="eyebrow">Experiencia {PLAN[k].n}</p>
+                  {(arm.desglose?.[k] || []).map(([txt, v, det], i) => <div key={i} className="cot-linea"><span>{txt}{det && <small>{det}</small>}</span><b>{money(v)}</b></div>)}
+                  <div className="cot-linea tot"><span>Total Experiencia {PLAN[k].n}</span><b>{money(d.totales[k])}</b></div>
+                </div>)}</div>
+                <p className="eyebrow cot-nxn">Noche por noche</p>
+              </>}
               <table className="cot-tabla">
                 <thead><tr><th scope="col">Noche</th>{planes.map(k => <th key={k} scope="col">{PLAN[k].n}</th>)}</tr></thead>
                 <tbody>{(d.detalle || []).map((n, i) => <tr key={i}><th scope="row">{n.noche}</th>{planes.map(k => <td key={k}>{n[k] != null ? money(n[k]) : "—"}</td>)}</tr>)}</tbody>

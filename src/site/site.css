@@ -919,3 +919,12 @@ footer .legal .dot{color:var(--accent);margin:0 .35em}
   .cot-tabla tfoot td{font-size:var(--step-0)}
   .cot-inc.dos,.cot-notas4{grid-template-columns:1fr}
 }
+.cot-moneda{margin:-6px 0 18px;color:var(--muted);font-style:italic}
+.cot-arma{display:grid;gap:22px}
+.cot-arma.dos{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px}
+.cot-linea{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cot-linea small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+.cot-linea b{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.cot-linea.tot{border-bottom:0;font-weight:700}
+.cot-nxn{margin:28px 0 4px}
+@media (max-width:640px){.cot-arma.dos{grid-template-columns:1fr}}
