@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
 import { histLine } from "./cobros.jsx";
+import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
-import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
+import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
   parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
 
 // Para buscar sin importar tildes ni mayúsculas.
@@ -172,8 +173,23 @@ function SolRow({ r }) {
 }
 const SG = { responder: ["nueva"], seguir: ["conversacion"], conversacion: ["conversacion"], pre: ["pre"], archivo: ARCHIVO };
 const SGL = { responder: "Por responder", seguir: "Hacer seguimiento", conversacion: "En conversación", pre: "Apartadas", archivo: "Archivo" };
+const LIMPIAR_D = 15;
+// Solo Dirección: archiva de un toque las solicitudes que llevan LIMPIAR_D días sin movimiento.
+function LimpiarViejas() {
+  const { act } = useMC(); const [n, setN] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const contar = async () => { setErr(""); setBusy(true); try { setN(await contarSolicitudesViejas(LIMPIAR_D)); } catch (e) { setErr(e.message); } setBusy(false); };
+  const archivar = async () => { setBusy(true); const e = await act(a => a.limpiarSolicitudes(LIMPIAR_D), `${n === 1 ? "1 solicitud archivada" : `${n} solicitudes archivadas`}. Quedan en Archivo`); setBusy(false); if (e) setErr(e); else setN(null); };
+  if (n === null) return <><button className="btn plain small press" disabled={busy} onClick={contar}><Icon n="broom" w="b" />Limpiar solicitudes viejas</button>{err && <p className="err">{err}</p>}</>;
+  return <div className="limpiar card">
+    {n === 0 ? <p>No hay solicitudes con {LIMPIAR_D} días o más sin movimiento.</p>
+      : <p><b>{n === 1 ? "1 solicitud lleva" : `${n} solicitudes llevan`} {LIMPIAR_D} días o más sin movimiento.</b> Se archivan como «No siguió»: no se borran y quedan en Archivo por si la persona vuelve a escribir.</p>}
+    <div className="btns">{n > 0 && <button className="btn press" disabled={busy} onClick={archivar}>Archivar {n === 1 ? "1 solicitud" : `${n} solicitudes`}</button>}<button className="btn plain press" disabled={busy} onClick={() => setN(null)}>{n > 0 ? "Cancelar" : "Listo"}</button></div>
+    {err && <p className="err">{err}</p>}
+  </div>;
+}
+
 export function Solicitudes() {
-  const { S, openSheet, canMove } = useMC();
+  const { S, openSheet, canMove, role } = useMC();
   const [f, setF] = useState("activas"); const [q, setQ] = useState("");
   const hit = hitRes(S, q);
   // Cada solicitud cae en un solo grupo: las conversaciones quietas pasan a «Hacer seguimiento».
@@ -199,7 +215,7 @@ export function Solicitudes() {
           : <section className="sec"><div className="group res">{pg.items.map(r => <SolRow key={r.id} r={r} />)}</div></section>}
     </div>
     <Pager pg={pg} anchor={top} />
-    {canMove && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain small press" onClick={() => openSheet("newRes")}><Icon n="plus" w="b" />Anotar una solicitud a mano</button></div>}
+    {canMove && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain small press" onClick={() => openSheet("newRes")}><Icon n="plus" w="b" />Anotar una solicitud a mano</button>{role === "direccion" && <LimpiarViejas />}</div>}
   </>;
 }
 
@@ -210,12 +226,15 @@ export function Calendario() {
   const nav = n => { const x = new Date(y, mo + n, 1); setM([x.getFullYear(), x.getMonth()]); };
   const first = new Date(y, mo, 1); const start = (first.getDay() + 6) % 7; const days = new Date(y, mo + 1, 0).getDate();
   const cells = []; for (let i = 0; i < 42; i++) { const d = new Date(y, mo, 1 - start + i); cells.push(d); if (i >= 34 && i % 7 === 6 && d.getMonth() !== mo) break; }
-  const active = S.reservas.filter(r => FLOW.includes(r.state));
+  // Solo lo que ocupa la casa: las solicitudes sin pagar viven en Solicitudes, no en el calendario.
+  const active = S.reservas.filter(r => OCUPA.includes(r.state));
   const G = id => S.guests[id] || {};
   const tap = s => { const r = active.find(x => x.in <= s && s < x.out); if (r) return openSheet("res", { id: r.id }); const b = S.blocks.find(x => x.from <= s && s < x.to); if (b) return toast(`Bloqueada: ${b.reason}`); if (canMove && s >= TODAY) return openSheet("newRes", { date: s }); toast("Libre"); };
-  const inMonth = active.filter(r => r.out > `${y}-${String(mo + 1).padStart(2, "0")}-01` && r.in <= `${y}-${String(mo + 1).padStart(2, "0")}-${days}`).sort((a, b) => a.in < b.in ? -1 : 1);
+  const enMes = r => r.out > `${y}-${String(mo + 1).padStart(2, "0")}-01` && r.in <= `${y}-${String(mo + 1).padStart(2, "0")}-${days}`;
+  const inMonth = active.filter(enMes).sort((a, b) => a.in < b.in ? -1 : 1);
+  const piden = S.reservas.filter(r => (r.state === "nueva" || r.state === "conversacion") && !pasada(r) && enMes(r)).length;
   return <>
-    <Head title="Calendario" lead="La casa se alquila completa: cada franja es un grupo. Toca un día libre para anotar una reserva." />
+    <Head title="Calendario" lead="Solo lo que ocupa la casa: fechas apartadas y reservas pagadas. Toca un día libre para anotar una reserva." />
     <div className="cal card">
       <div className="cal-h"><h2>{MESL[mo]} {y}</h2><div><button className="icon-btn press" onClick={() => nav(-1)} aria-label="Mes anterior"><Icon n="chevL" c="s" /></button><button className="icon-btn press" onClick={() => nav(1)} aria-label="Mes siguiente"><Icon n="chev" c="s" /></button></div></div>
       <div className="cal-grid">
@@ -228,6 +247,7 @@ export function Calendario() {
       </div>
       <div className="legend">{["pre","confirmada","casa","finalizada"].map(s => <span key={s}><i className="dot" style={{ background: `var(--s-${s})` }} />{STATE[s]}</span>)}<span><i className="dot" style={{ background: "repeating-linear-gradient(135deg,var(--ink3) 0 2px,transparent 2px 4px)" }} />Bloqueada</span></div>
     </div>
+    {piden > 0 && canMove && <Link className="cal-piden press" to="/admin/solicitudes"><Icon n="chat" c="s" /><span className="grow">{piden === 1 ? "1 persona pidió" : `${piden} personas pidieron`} fechas en {MESL[mo]} y todavía no {piden === 1 ? "paga" : "pagan"}</span><span className="lk">Ver solicitudes</span></Link>}
     <section className="sec"><div className="sec-h">En {MESL[mo]}</div><div className="group res">{inMonth.length ? inMonth.map(r => <ResRow key={r.id} r={r} />) : <Empty icon="calendario">Este mes todavía está libre.</Empty>}</div></section>
   </>;
 }

@@ -190,6 +190,9 @@ const real = {
   async bitacoraReciente(_S, days = 7) { const d = new Date(Date.now() - days * 864e5).toISOString(); return ok(await supabase.from("bitacora").select("*").gte("cuando", d).order("cuando", { ascending: false }).limit(800)); },
   // Nota de la conversación con el cliente (0019). Queda fija: no se edita ni se borra.
   async anotar(_S, resId, texto) { ok(await supabase.from("conversaciones").insert({ reserva_id: resId, texto, autor: await myId() })); },
+  // Limpieza de solicitudes (0030), solo Dirección: archiva las viejas sin movimiento o borra una de prueba.
+  async limpiarSolicitudes(_S, dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: false })); },
+  async borrarSolicitud(_S, id) { ok(await supabase.rpc("borrar_solicitud", { p_id: id })); },
   async cambiarIdioma(_S, id, idioma) { ok(await supabase.rpc("cambiar_idioma", { p_reserva: id, p_idioma: idioma })); },
   async verComprobante(_S, path) { const { data } = await supabase.storage.from("comprobantes").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async fijarTotal(_S, id, total, concept) { ok(await supabase.rpc("fijar_total", { p_reserva: id, p_total: total, p_concepto: concept })); },
@@ -270,6 +273,9 @@ const real = {
 export const api = real;
 
 /* ===================== Web pública ===================== */
+// Cuántas solicitudes archivaría «Limpiar solicitudes viejas», sin tocar nada.
+export async function contarSolicitudesViejas(dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: true })); }
+
 export async function crearSolicitud(d) {
   if (!supabase) return null;
   const base = {
