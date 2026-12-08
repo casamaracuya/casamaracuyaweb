@@ -105,6 +105,8 @@ export const FLOW = ["nueva","conversacion","pre","confirmada","casa","finalizad
 export const STATE = { nueva:"Nueva", conversacion:"En conversación", pre:"Pre-reservada", confirmada:"Confirmada", casa:"En casa", finalizada:"Finalizada", rechazada:"Sin cupo", no_siguio:"No siguió", vencida:"Vencida", cancelada:"Cancelada" };
 export const STATE_SHORT = { nueva:"Nueva", conversacion:"Conversa", pre:"Apartada", confirmada:"Confirmada", casa:"En casa", finalizada:"Salió" };
 export const HOLDS = ["pre","confirmada","casa"];
+// Lo que se pinta en el calendario: lo que ocupa (o ocupó) la casa. Las solicitudes sin pagar no.
+export const OCUPA = ["pre","confirmada","casa","finalizada"];
 // Solicitudes (0019): todavía no pagadas. Reservas: pagadas, con código CM-.
 export const SOLICITUD = ["nueva","conversacion","pre"];
 export const ARCHIVO = ["rechazada","no_siguio","vencida"];

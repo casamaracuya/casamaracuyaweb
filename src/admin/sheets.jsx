@@ -289,9 +289,16 @@ Te envío la presentación completa en PDF 📎
   ["Disponible", "¡Buenas noticias, {n}! Las fechas {f} están libres. Si quieres, te las apartamos 24 horas mientras haces el pago."],
   ["Sin cupo", "Hola {n}, qué pena: las fechas {f} ya están tomadas. ¿Te sirve otra fecha cercana?"]
 ];
+// Mensaje de despedida: va por WhatsApp al día siguiente de la salida, con el enlace de reseña.
+export const despedida = (r, first) => r.lang === "en"
+  ? `Hi ${first}! We hope you made it home safely 🌊\n\nThank you for choosing Casa Maracuyá. It was a pleasure having you in Adícora, and we hope you take the sea, the breeze and many good memories with you.\n\nIf you enjoyed your stay, a Google review would mean a lot to us: ${REVIEW_URL}\n\nThe house will be waiting for you next time ✨`
+  : `¡Hola ${first}! Esperamos que hayan llegado bien a casa 🌊\n\nGracias por elegir Casa Maracuyá. Fue un gusto tenerlos estos días en Adícora y ojalá se lleven el mar, el viento y muchos buenos recuerdos.\n\nSi te gustó la experiencia, nos ayudas muchísimo dejando tu reseña en Google: ${REVIEW_URL}\n\nLa casa queda esperándolos para la próxima ✨`;
+
+// Lo que Dirección puede borrar: solicitudes sin pagos (pruebas o repetidas). Una reserva se cancela, no se borra.
+const BORRABLE = ["nueva", "conversacion", "no_siguio", "rechazada", "vencida"];
 export function ResSheet({ id }) {
-  const { S, R, act, openSheet, closeSheet, toast, canMove, canReceive, canMoney, canPay } = useMC();
-  const [err, setErr] = useState(""); const [sure, setSure] = useState(false);
+  const { S, R, act, openSheet, closeSheet, toast, canMove, canReceive, canMoney, canPay, role } = useMC();
+  const [err, setErr] = useState(""); const [sure, setSure] = useState(false); const [borrar, setBorrar] = useState(false);
   const r = S.reservas.find(x => x.id === id);
   if (!r) return <p className="sec-f">Esta reserva ya no existe.</p>;
   const g = S.guests[r.g] || { name: "Huésped", allergies: [], likes: [] };
@@ -313,7 +320,7 @@ export function ResSheet({ id }) {
     if (canMove && r.state === "pre") actions = <>{canPay ? <button className="btn press" onClick={() => openSheet("pay", { id: r.id })}><Icon n="pagos" w="f" />Registrar el pago y crear la reserva</button> : <p className="sec-f" style={{ padding: "0 4px" }}>Quien cobra registra el pago y, al llegar al 100 %, la solicitud pasa a Reservas con su código.</p>}<button className="btn danger press" onClick={() => step("no_siguio", "Fechas liberadas: no siguió")}>Liberar las fechas</button></>;
     if (r.state === "confirmada") actions = <><button className="btn press" onClick={() => step("casa", r.ficha?.signed ? `¡Bienvenidos! ${first} ya está en casa` : `${first} ya está en casa. Falta la ficha firmada: pídele que la llene en Mi reserva o pásala en papel`)}><Icon n="door" w="f" />Ya llegaron</button>{canMove && <button className="btn danger press" onClick={() => sure ? step("cancelada", "Reserva cancelada. Fechas libres") : (setSure(true), setTimeout(() => setSure(false), 3500))}>{sure ? "Toca otra vez para cancelar" : "Cancelar la reserva"}</button>}</>;
     if (r.state === "casa") actions = <button className="btn press" onClick={() => step("finalizada", "Cuenta cerrada. Se crearon las tareas de salida")}><Icon n="out" />Cerrar la cuenta y despedir</button>;
-    if (canMove && r.state === "finalizada") actions = <a className="btn plain press" href={`${wa}?text=${encodeURIComponent(`¡Gracias por quedarte en Casa Maracuyá, ${first}! Si te gustó, nos ayudas mucho dejando tu reseña en Google: ${REVIEW_URL}`)}`} target="_blank" rel="noreferrer"><Icon n="heart" w="f" />Enviar las gracias por WhatsApp</a>;
+    if (canMove && r.state === "finalizada") actions = <a className="btn plain press" href={`${wa}?text=${encodeURIComponent(despedida(r, first))}`} target="_blank" rel="noreferrer"><Icon n="heart" w="f" />Enviar las gracias por WhatsApp</a>;
   }
   return <>
     <div className="res-hero"><span className="avatar l" style={{ background: `var(--s-${fi >= 0 ? r.state : "salida"}-bg)`, color: `var(--s-${fi >= 0 ? r.state : "salida"}-ink)` }}>{initials(g.name)}</span>
@@ -360,6 +367,9 @@ export function ResSheet({ id }) {
     {r.notes && <section className="sec"><div className="sec-h">Lo que nos contó</div><div className="group"><div className="row"><span className="grow" style={{ whiteSpace: "normal" }}>{r.notes}</span></div></div></section>}
     {canMove && ["nueva","conversacion"].includes(r.state) && <section className="sec"><div className="sec-h">Respuestas preparadas</div><div className="group">{TEMPLATES.map(([t, x]) => { const txt = x.replace("{n}", first).replace("{f}", fr); return (
       <div key={t} className="row" style={{ alignItems: "flex-start" }}><span className="grow"><span className="t">{t}</span><span className="st" style={{ whiteSpace: "pre-line", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{txt}</span></span><button className="btn small plain press" onClick={() => copy(txt, toast)}>Copiar</button></div>); })}</div><p className="sec-f">Copia la respuesta y pégala en WhatsApp Business.</p></section>}
+    {role === "direccion" && BORRABLE.includes(r.state) && !(r.paid > 0) && <section className="sec"><div className="sec-h">Solo Dirección</div>
+      <button className="btn danger press" onClick={() => borrar ? act(a => a.borrarSolicitud(r.id), "Solicitud borrada").then(e => e ? setErr(e) : closeSheet()) : (setBorrar(true), setTimeout(() => setBorrar(false), 4000))}><Icon n="close" />{borrar ? "Toca otra vez para borrarla" : "Borrar: era una prueba o está repetida"}</button>
+      <p className="sec-f">Para una persona real que no siguió, mejor archívala: así queda en el historial si vuelve a escribir.</p></section>}
   </>;
 }
 
