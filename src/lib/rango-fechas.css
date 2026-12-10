@@ -1,0 +1,41 @@
+/* Calendario de llegada y salida (RangoFechas.jsx). Solo clases .rf-*: lo cargan la web y el panel.
+   Cada lado puede ajustar --rf-acento (fechas elegidas) y --rf-fondo (panel). */
+.rf{position:relative;width:100%;--rf-tinta:var(--ink,#2e2e24);--rf-acento:#5f7a4f;--rf-fondo:#fff;--rf-linea:rgba(46,46,36,.14);--rf-suave:rgba(95,122,79,.14);--rf-sobre:#fff}
+.rf-campo{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:0;width:100%;min-height:52px;border:1px solid var(--rf-linea);border-radius:12px;background:var(--rf-fondo);color:var(--rf-tinta);cursor:pointer;font:inherit}
+.rf-campo:focus-visible{outline:2px solid var(--rf-acento);outline-offset:2px}
+.rf-campo>span{flex:1;min-width:0;padding:8px 14px;display:flex;flex-direction:column;gap:1px}
+.rf-campo>span+span{border-left:1px solid var(--rf-linea)}
+.rf-campo small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.rf-campo b{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rf-campo em{font-style:normal;font-size:12.5px;font-weight:600;padding:0 14px;white-space:nowrap;color:var(--rf-acento)}
+.rf-campo.abierto{border-color:var(--rf-acento)}
+.rf-panel{margin-top:8px;padding:14px;border:1px solid var(--rf-linea);border-radius:16px;background:var(--rf-fondo);color:var(--rf-tinta);box-shadow:0 18px 40px -28px rgba(46,46,36,.45)}
+.rf-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rf-paso{flex:1;margin:0;text-align:center;font-weight:600;font-size:14px}
+.rf-nav{all:unset;box-sizing:border-box;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-size:22px;cursor:pointer;color:var(--rf-tinta)}
+.rf-nav:hover{background:var(--rf-suave)}
+.rf-nav:disabled{opacity:.25;cursor:default;background:none}
+.rf-nav:focus-visible,.rf-d:focus-visible{outline:2px solid var(--rf-acento);outline-offset:1px}
+.rf-meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 24px}
+.rf-mes-t{text-align:center;font-weight:600;text-transform:capitalize;margin:4px 0 8px}
+.rf-sem,.rf-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.rf-sem span{text-align:center;font-size:11px;opacity:.55;padding-bottom:4px}
+.rf-d{all:unset;box-sizing:border-box;height:38px;display:grid;place-items:center;font-size:14px;font-weight:600;border-radius:10px;cursor:pointer;color:var(--rf-tinta);font-variant-numeric:tabular-nums}
+.rf-d:hover:not(:disabled){background:var(--rf-suave)}
+.rf-d:disabled{cursor:default;font-weight:400;opacity:.35}
+.rf-d.occ{text-decoration:line-through;opacity:.32;font-weight:400}
+.rf-d.rango{background:var(--rf-suave);border-radius:0}
+.rf-d.ini,.rf-d.fin{background:var(--rf-acento);color:var(--rf-sobre);opacity:1}
+.rf-d.ini{border-radius:10px 0 0 10px}
+.rf-d.fin{border-radius:0 10px 10px 0}
+.rf-d.ini:not(.con-fin){border-radius:10px}
+.rf-pie{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;padding-top:10px;border-top:1px solid var(--rf-linea);font-size:12.5px}
+.rf-ley{display:inline-flex;align-items:center;gap:6px}
+.rf-ley i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid var(--rf-linea)}
+.rf-ley i.o{background:repeating-linear-gradient(135deg,transparent 0 3px,currentColor 3px 4px);opacity:.45}
+.rf-ley i.s{background:var(--rf-acento);border-color:var(--rf-acento)}
+.rf-acc{margin-left:auto;display:inline-flex;gap:10px;align-items:center}
+.rf-link{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:12.5px;padding:8px 2px}
+.rf-listo{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 16px;min-height:38px;border-radius:999px;background:var(--rf-acento);color:var(--rf-sobre);font-weight:600;font-size:13px}
+.rf-link:focus-visible,.rf-listo:focus-visible{outline:2px solid var(--rf-acento);outline-offset:2px}
+@media (max-width:560px){.rf-meses .rf-mes+.rf-mes{display:none}}

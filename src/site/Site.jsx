@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import "./site.css";
 import { T } from "./i18n.js";
 import { crearSolicitud, nochesOcupadas } from "../lib/api.js";
+import RangoFechas from "../lib/RangoFechas.jsx";
 import { WHATSAPP, supabase } from "../lib/supabase.js";
 import { MAPS_URL } from "../lib/contacto.js";
 import { useNavigate } from "react-router-dom";
@@ -57,6 +58,14 @@ export default function Site({ lang = "es" }) {
   }, []);
   useEffect(() => { root.current.querySelectorAll(".fullbleed .rv").forEach(e => e.classList.add("in")); }, [mode]);
 
+  // Noches ya tomadas del próximo año (solo rangos, sin nombres) para apagarlas en el calendario.
+  const [ocupado, setOcupado] = useState([]);
+  useEffect(() => {
+    if (!today) return; let live = true;
+    const fin = new Date(today + "T12:00:00Z"); fin.setUTCDate(fin.getUTCDate() + 400);
+    nochesOcupadas(today, fin.toISOString().slice(0, 10)).then(r => live && setOcupado(r.map(x => [x.desde, x.hasta]))).catch(() => {});
+    return () => { live = false; };
+  }, [today]);
   // Avisa si las fechas ya están tomadas (sin mostrar de quién)
   useEffect(() => {
     if (!f.checkin || !f.checkout || f.checkout <= f.checkin) { setTaken(false); return; }
@@ -404,8 +413,7 @@ export default function Site({ lang = "es" }) {
                 <select id="babies" value={f.babies} aria-describedby="babies-hint" onChange={e => set("babies", e.target.value)}>{Array.from({ length: 2 + (12 - n) + 1 }, (_, i) => i).map(i => <option key={i} value={i}>{i}</option>)}</select>
                 <small id="babies-hint" className="hint">{t("f.babieshint")}</small></div>
               <p className="hint" style={{ gridColumn: "1 / -1", margin: "-6px 0 0", fontSize: ".82rem", color: "var(--muted)" }}>{t("f.capacity")}</p>
-              <div className="field"><label htmlFor="checkin">{t("f.in")}</label><input type="date" id="checkin" min={today || undefined} value={f.checkin} onChange={e => set("checkin", e.target.value)} required /></div>
-              <div className="field"><label htmlFor="checkout">{t("f.out")}</label><input type="date" id="checkout" min={f.checkin || today || undefined} value={f.checkout} onChange={e => set("checkout", e.target.value)} required /></div>
+              <div className="field full"><label htmlFor="checkin">{t("f.dates")}</label><RangoFechas id="checkin" lang={lang} inD={f.checkin} outD={f.checkout} busy={ocupado} min={today || undefined} onChange={(i, o) => setF(x => ({ ...x, checkin: i, checkout: o }))} /></div>
               <div className="field"><label htmlFor="name">{t("f.name")}</label><input type="text" id="name" autoComplete="name" value={f.name} onChange={e => set("name", e.target.value)} required /></div>
               <div className="field"><label htmlFor="phone">{t("f.phone")}</label><input type="tel" id="phone" autoComplete="tel" placeholder={t("f.phoneph")} value={f.phone} onChange={e => set("phone", e.target.value)} required /></div>
               <div className="field"><label htmlFor="pet">{t("f.pet")}</label>

@@ -136,9 +136,11 @@ export const pideSeguimiento = (S, r) => r.state === "conversacion" && !pasada(r
 
 // Cupo: ¿están libres esas noches? Si no, las ventanas libres más cercanas con las mismas noches.
 // Ocupan las apartadas, confirmadas y en casa, y los bloqueos de la casa.
+// Noches que ocupan la casa, como rangos [llegada, salida): reservas apartadas, confirmadas o en casa, y fechas bloqueadas.
+export const ocupadas = (S, exclude = null) => [...S.reservas.filter(r => HOLDS.includes(r.state) && r.id !== exclude).map(r => [r.in, r.out]), ...(S.blocks || []).map(b => [b.from, b.to])];
 export function cupo(S, din, dout, exclude = null, want = 3) {
   const n = diff(din, dout); if (!(n > 0)) return { free: true, alt: [] };
-  const busy = [...S.reservas.filter(r => HOLDS.includes(r.state) && r.id !== exclude).map(r => [r.in, r.out]), ...(S.blocks || []).map(b => [b.from, b.to])];
+  const busy = ocupadas(S, exclude);
   const freeAt = a => { const b = addDays(a, n); return a >= TODAY && !busy.some(([x, y]) => x < b && a < y); };
   if (freeAt(din)) return { free: true, alt: [] };
   const alt = [];

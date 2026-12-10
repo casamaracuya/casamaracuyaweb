@@ -2,8 +2,9 @@
 // cobros en espera de aprobación e historial de cada cliente.
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
-import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
+import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, ocupadas, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
 import { findGuest } from "../lib/api.js";
+import RangoFechas from "../lib/RangoFechas.jsx";
 
 // Código de reserva CM-XXXXXX: la llave del huésped para todo lo demás (0017).
 export function LocCard({ r, first, wa }) {
@@ -332,8 +333,7 @@ export function PaidSheet({ date }) {
       <span className="q-f">Así no queda duplicada: se registra el pago en esa solicitud y pasa a Reservas con su código.</span></div>}
     <section className="sec"><div className="sec-h">Estadía</div><Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} />
       <div className="group" style={{ marginTop: 10 }}>
-        <div className="row"><label className="k" htmlFor="rpIn">Llegada</label><input type="date" id="rpIn" className="field-in" value={f.in} min={TODAY} onChange={e => set("in", e.target.value)} /></div>
-        <div className="row"><label className="k" htmlFor="rpOut">Salida</label><input type="date" id="rpOut" className="field-in" value={f.out} min={TODAY} onChange={e => set("out", e.target.value)} /></div>
+        <div className="row rf-row"><RangoFechas id="rpFechas" inD={f.in} outD={f.out} busy={ocupadas(S)} min={TODAY} onChange={(i, o) => setF(x => ({ ...x, in: i, out: o }))} /></div>
         <div className="row"><span className="k" id="rpPeopleL">Personas</span><div className="stepper" role="group" aria-labelledby="rpPeopleL"><button type="button" onClick={() => set("people", Math.max(1, f.people - 1))} aria-label="Una persona menos">−</button><output>{f.people}</output><button type="button" onClick={() => set("people", Math.min(12, f.people + 1))} aria-label="Una persona más">+</button></div></div>
         <div className="row"><span className="k" id="rpBabiesL">Bebés <small style={{ display: "block", fontWeight: 500, color: "var(--ink3)" }}>menores de 3 años, no pagan</small></span><div className="stepper" role="group" aria-labelledby="rpBabiesL"><button type="button" onClick={() => set("babies", Math.max(0, f.babies - 1))} aria-label="Un bebé menos">−</button><output>{f.babies}</output><button type="button" onClick={() => set("babies", Math.min(2, f.babies + 1))} aria-label="Un bebé más">+</button></div></div>
         <div className="row"><label className="k" htmlFor="rpPet">Viene con mascota</label><Switch id="rpPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
