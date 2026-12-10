@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
-import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
 import { T as WEB } from "../site/i18n.js";
 import { NORMAS } from "../site/normas-data.js";
@@ -10,6 +10,7 @@ import { WHATSAPP, EMAIL } from "../lib/contacto.js";
 // +58 424 221 5166
 const WA_TXT = `+${WHATSAPP.slice(0, 2)} ${WHATSAPP.slice(2, 5)} ${WHATSAPP.slice(5, 8)} ${WHATSAPP.slice(8)}`;
 import { METODOS } from "./util.js";
+import RangoFechas from "../lib/RangoFechas.jsx";
 import { NOTAS_CORTAS, NORMAS_URL, cotizacionUrl, qrDataUri } from "../lib/cotizacion.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
@@ -394,8 +395,7 @@ export function BudgetSheet({ res }) {
       <Seg value={f.modo} onChange={v => set("modo", v)} label="Cómo se indica la estadía" options={[["fechas", "Con fechas"], ["noches", "Solo noches"]]} />
       <div className="group" style={{ marginTop: 10 }}>
         {f.modo === "fechas" ? <>
-          <div className="row"><label className="k" htmlFor="bdIn">Llegada</label><input type="date" id="bdIn" className="field-in" value={f.in} onChange={e => set("in", e.target.value)} /></div>
-          <div className="row"><label className="k" htmlFor="bdOut">Salida</label><input type="date" id="bdOut" className="field-in" value={f.out} min={f.in} onChange={e => set("out", e.target.value)} /></div>
+          <div className="row rf-row"><RangoFechas id="bdFechas" inD={f.in} outD={f.out} busy={ocupadas(S, res || null)} min={addDays(TODAY, 1)} onChange={(i, o) => setF(x => ({ ...x, in: i, out: o }))} /></div>
         </> : <div className="row"><span className="k">Noches</span>{stepper("noches", 1, 30, "Noches")}</div>}
         <div className="row"><span className="k">Huéspedes<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>{f.personas ? (f.personas > BASE_GUESTS ? `${f.personas - BASE_GUESTS} adicional${f.personas - BASE_GUESTS === 1 ? "" : "es"} · sin contar bebés` : "Sin contar bebés menores de 3 años") : "Obligatorio: de esto sale el precio"}</small></span>{stepper("personas", 0, 12, "Huéspedes", v => v || "—")}</div>
         <div className="row"><span className="k">Bebés<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Menores de 3 años · no pagan</small></span>{stepper("bebes", 0, 2, "Bebés menores de 3 años")}</div>

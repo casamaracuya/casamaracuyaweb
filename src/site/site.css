@@ -928,3 +928,7 @@ footer .legal .dot{color:var(--accent);margin:0 .35em}
 .cot-linea.tot{border-bottom:0;font-weight:700}
 .cot-nxn{margin:28px 0 4px}
 @media (max-width:640px){.cot-arma.dos{grid-template-columns:1fr}}
+/* Calendario de fechas del formulario (RangoFechas) */
+.field .rf{--rf-tinta:var(--ink);--rf-fondo:var(--bg);--rf-linea:var(--line);--rf-acento:var(--verde-tabla);--rf-sobre:var(--arena-seca);--rf-suave:color-mix(in srgb,var(--green) 18%,transparent)}
+:root[data-mode="dark"] .field .rf{--rf-acento:var(--arena-adicora);--rf-sobre:var(--alga)}
+.field .rf-campo{border-radius:14px;font-family:var(--f-body)}

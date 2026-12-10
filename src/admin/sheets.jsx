@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
-import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
+import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, ocupadas, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
 import { findGuest } from "../lib/api.js";
 import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
 import { BudgetSheet } from "./docs.jsx";
+import RangoFechas from "../lib/RangoFechas.jsx";
 
 
 // Resumen de una reserva para mandar al equipo por WhatsApp.
@@ -561,8 +562,7 @@ export function NewResSheet({ date }) {
     </div>{kg && <div className="note"><Icon n="heart" c="s" w="f" /><span>Es <b>{kg.name}</b>{kg.visits ? `, que ya vino ${kg.visits === 1 ? "1 vez" : `${kg.visits} veces`}` : ", que ya está en Huéspedes"}. La solicitud se guarda en su ficha{(kg.allergies || []).length ? `. Alergias: ${kg.allergies.join(", ")}` : ""}.</span></div>}</section>
     <section className="sec"><div className="sec-h">Plan</div><Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} /></section>
     <section className="sec"><div className="group">
-      <div className="row"><label className="k" htmlFor="nrIn">Llegada</label><input type="date" id="nrIn" className="field-in" value={f.in} min={TODAY} onChange={e => set("in", e.target.value)} /></div>
-      <div className="row"><label className="k" htmlFor="nrOut">Salida</label><input type="date" id="nrOut" className="field-in" value={f.out} min={TODAY} onChange={e => set("out", e.target.value)} /></div>
+      <div className="row rf-row"><RangoFechas id="nrFechas" inD={f.in} outD={f.out} busy={ocupadas(S)} min={TODAY} onChange={(i, o) => setF(x => ({ ...x, in: i, out: o }))} /></div>
       <div className="row"><span className="k" id="nrPeopleL">Personas</span><div className="stepper" role="group" aria-labelledby="nrPeopleL"><button type="button" onClick={() => set("people", Math.max(1, f.people - 1))} aria-label="Una persona menos">−</button><output>{f.people}</output><button type="button" onClick={() => set("people", Math.min(12, f.people + 1))} aria-label="Una persona más">+</button></div></div>
       <div className="row"><label className="k" htmlFor="nrPet">Viene con mascota</label><Switch id="nrPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
     </div>{f.out > f.in && (() => { const c = cupo(S, f.in, f.out); return c.free ? <span className="cupo si" style={{ marginTop: 8 }}><Icon n="check" c="xs" w="b" />Hay cupo en esas fechas</span>
