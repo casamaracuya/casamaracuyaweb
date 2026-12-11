@@ -193,6 +193,11 @@ const real = {
   // Limpieza de solicitudes (0030), solo Dirección: archiva las viejas sin movimiento o borra una de prueba.
   async limpiarSolicitudes(_S, dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: false })); },
   async borrarSolicitud(_S, id) { ok(await supabase.rpc("borrar_solicitud", { p_id: id })); },
+  // Reserva de prueba ya cancelada: se va con sus pagos (dejan de sumar en Ingresos) y se quitan sus comprobantes.
+  async borrarPrueba(_S, id) {
+    const rutas = ok(await supabase.rpc("borrar_prueba", { p_id: id })) || [];
+    if (rutas.length) await supabase.storage.from("comprobantes").remove(rutas).catch(() => {});
+  },
   async cambiarIdioma(_S, id, idioma) { ok(await supabase.rpc("cambiar_idioma", { p_reserva: id, p_idioma: idioma })); },
   async verComprobante(_S, path) { const { data } = await supabase.storage.from("comprobantes").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async fijarTotal(_S, id, total, concept) { ok(await supabase.rpc("fijar_total", { p_reserva: id, p_total: total, p_concepto: concept })); },

@@ -371,6 +371,9 @@ export function ResSheet({ id }) {
     {role === "direccion" && BORRABLE.includes(r.state) && !(r.paid > 0) && <section className="sec"><div className="sec-h">Solo Dirección</div>
       <button className="btn danger press" onClick={() => borrar ? act(a => a.borrarSolicitud(r.id), "Solicitud borrada").then(e => e ? setErr(e) : closeSheet()) : (setBorrar(true), setTimeout(() => setBorrar(false), 4000))}><Icon n="close" />{borrar ? "Toca otra vez para borrarla" : "Borrar: era una prueba o está repetida"}</button>
       <p className="sec-f">Para una persona real que no siguió, mejor archívala: así queda en el historial si vuelve a escribir.</p></section>}
+    {role === "direccion" && r.state === "cancelada" && <section className="sec"><div className="sec-h">Solo Dirección</div>
+      <button className="btn danger press" onClick={() => borrar ? act(a => a.borrarPrueba(r.id), "Prueba borrada con sus pagos").then(e => e ? setErr(e) : closeSheet()) : (setBorrar(true), setTimeout(() => setBorrar(false), 4000))}><Icon n="close" />{borrar ? "Toca otra vez para borrarla" : "Borrar: era una prueba"}</button>
+      <p className="sec-f">{r.paid > 0 ? `Se borran también sus pagos (${money(r.paid)}) y dejan de contar en Ingresos. ` : ""}Solo para pruebas: si un huésped real canceló, no la borres, porque lo que pagó no se devuelve y debe seguir contando.</p></section>}
   </>;
 }
 
