@@ -120,6 +120,13 @@ const real = {
     S.payments = (pa.data || []).map(p => ({ id: p.id, res: p.reserva_id, amount: +p.monto, method: p.metodo, date: p.fecha, kind: p.tipo, by: p.creado_por,
       currency: p.moneda || "USD", orig: p.monto_original != null ? +p.monto_original : null, rate: p.tasa != null ? +p.tasa : null,
       ref: p.referencia || "", proof: p.comprobante_path || null, cashWith: p.efectivo_lo_tiene || "", at: ms(p.creado) }));
+    // Devoluciones (0034): entran como movimientos negativos, así todo lo que suma Ingresos ya las descuenta.
+    const dv = await supabase.from("devoluciones").select("*");
+    (dv.error ? [] : dv.data).forEach(d => S.payments.push({ id: "dev-" + d.id, res: d.reserva_id, amount: -d.monto, method: d.metodo, date: d.fecha, kind: "Devolución", refund: true,
+      by: d.creado_por, currency: "USD", orig: null, rate: null, ref: d.nota || "", proof: null, cashWith: "", at: ms(d.creado) }));
+    const cf = await supabase.from("cambios_fecha").select("*").order("hecho_en");
+    S.dateChanges = cf.error ? [] : cf.data.map(c => ({ id: c.id, res: c.reserva_id, fromIn: c.llegada_antes, fromOut: c.salida_antes, toIn: c.llegada_nueva, toOut: c.salida_nueva,
+      reactivated: c.reactivada, reason: c.motivo, warnings: c.avisos || [], by: c.hecho_por, at: ms(c.hecho_en) }));
     const paid = {}; S.payments.forEach(p => { paid[p.res] = (paid[p.res] || 0) + p.amount; });
     S.reservas.forEach(r => { r.paid = paid[r.id] || 0; });
     S.shopping = (co.data || []).map(c => ({ id: c.id, text: c.texto, done: c.hecho }));
@@ -192,6 +199,8 @@ const real = {
   async anotar(_S, resId, texto) { ok(await supabase.from("conversaciones").insert({ reserva_id: resId, texto, autor: await myId() })); },
   // Limpieza de solicitudes (0030), solo Dirección: archiva las viejas sin movimiento o borra una de prueba.
   async limpiarSolicitudes(_S, dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: false })); },
+  async cambiarFechas(_S, id, inD, outD, total, motivo) { return ok(await supabase.rpc("cambiar_fechas", { p_reserva: id, p_llegada: inD, p_salida: outD, p_total: total, p_motivo: motivo })); },
+  async registrarDevolucion(_S, id, monto, metodo, nota) { return ok(await supabase.rpc("registrar_devolucion", { p_reserva: id, p_monto: monto, p_metodo: metodo, p_nota: nota })); },
   async borrarSolicitud(_S, id) { ok(await supabase.rpc("borrar_solicitud", { p_id: id })); },
   // Reserva de prueba ya cancelada: se va con sus pagos (dejan de sumar en Ingresos) y se quitan sus comprobantes.
   async borrarPrueba(_S, id) {

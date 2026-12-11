@@ -29,7 +29,7 @@ export function PayRow({ p }) {
   const open = async () => { const w = window.open("", "_blank"); let url = null; await act(async a => { url = await a.verComprobante(p.proof); }, null, { quiet: true });
     if (url && w) w.location = url; else { w?.close(); toast("No se pudo abrir el comprobante"); } };
   const det = [p.method, p.currency === "Bs" && p.orig ? `Bs. ${p.orig.toLocaleString("es-VE")} a ${p.rate}` : "", p.ref ? `Ref. ${p.ref}` : "", p.cashWith ? `lo tiene ${p.cashWith}` : "", fdate(p.date)].filter(Boolean).join(" · ");
-  return <div className="row"><span className="ico"><Icon n="check" c="s" w="b" /></span><span className="grow"><span className="t">{p.kind} · {money(p.amount)}</span><span className="st">{det}</span></span>
+  return <div className="row"><span className="ico"><Icon n={p.refund ? "swap" : "check"} c="s" w="b" /></span><span className="grow"><span className="t">{p.kind} · {money(p.amount)}</span><span className="st">{det}</span></span>
     {p.proof && <button type="button" className="btn small plain press" onClick={open}>Ver comprobante</button>}</div>;
 }
 

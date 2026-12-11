@@ -7,6 +7,7 @@ import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
 import { BudgetSheet } from "./docs.jsx";
 import RangoFechas from "../lib/RangoFechas.jsx";
+import { FechasSheet, DevolucionSheet } from "./fechas.jsx";
 
 
 // Resumen de una reserva para mandar al equipo por WhatsApp.
@@ -304,6 +305,7 @@ export function ResSheet({ id }) {
   if (!r) return <p className="sec-f">Esta reserva ya no existe.</p>;
   const g = S.guests[r.g] || { name: "Huésped", allergies: [], likes: [] };
   const fi = FLOW.indexOf(r.state); const fr = frange(r.in, r.out); const first = g.name.split(" ")[0];
+  const cambios = (S.dateChanges || []).filter(c => c.res === r.id);
   // Al cancelar o archivar ya no queda nada que hacer en la reserva: la ficha se cierra sola.
   const step = async (to, msg) => { setErr(""); const e = await act(a => a.cambiarEstado(r.id, to), msg); if (e) setErr(e); else if (["cancelada","rechazada","no_siguio"].includes(to)) closeSheet(); };
   const wa = g.phone && g.phone.replace(/\D/g, "").length > 6 ? `https://wa.me/${g.phone.replace(/\D/g, "")}` : "https://wa.me/";
@@ -365,6 +367,11 @@ export function ResSheet({ id }) {
       <button className="row press" onClick={() => openSheet("guest", { id: r.g })}><span className="grow"><span className="t">Ver la ficha completa</span><span className="st">{[(g.allergies || []).length ? `Alergias: ${g.allergies.join(", ")}` : "Sin alergias anotadas", g.visits > 1 ? `${g.visits} visitas` : ""].filter(Boolean).join(" · ")}</span></span><Icon n="chev" c="s chev" /></button>
       {R.phone && g.phone && <div className="row"><span className="grow"><span className="t" style={{ userSelect: "all" }}>{g.phone}</span><span className="st">WhatsApp</span></span><button className="btn small plain press" onClick={() => copy(g.phone, toast)}>Copiar</button></div>}
     </div></section>
+    {(["direccion","recepcion"].includes(role) && ["confirmada","cancelada"].includes(r.state) || cambios.length > 0) && <section className="sec"><div className="sec-h">Fechas{cambios.length ? ` · ${cambios.length} ${cambios.length === 1 ? "cambio" : "cambios"} de 2` : ""}</div><div className="group">
+      {cambios.map(c => <div key={c.id} className="row"><span className="ico"><Icon n="calendario" c="s" /></span><span className="grow"><span className="t">{frange(c.fromIn, c.fromOut)} → {frange(c.toIn, c.toOut)}{c.reactivated ? " · reactivada" : ""}</span><span className="st">{c.reason} · {ago(c.at)}{c.warnings.length ? " · fuera de las normas" : ""}</span></span></div>)}
+      {["direccion","recepcion"].includes(role) && ["confirmada","cancelada"].includes(r.state) && <button className="row press" onClick={() => openSheet("fechas", { id: r.id })}><span className="ico"><Icon n="calendario" c="s" w="f" /></span><span className="grow"><span className="t">{r.state === "cancelada" ? "Reactivar con otras fechas" : "Cambiar fechas"}</span><span className="st">{r.state === "cancelada" ? "Lo que pagó vuelve a ser de una reserva activa" : "Lo pagado sigue con la reserva"}</span></span><Icon n="chev" c="s chev" /></button>}
+      {role === "direccion" && r.state === "cancelada" && r.paid > 0 && <button className="row press" onClick={() => openSheet("devol", { id: r.id })}><span className="ico"><Icon n="swap" c="s" w="f" /></span><span className="grow"><span className="t">Se le devolvió dinero</span><span className="st">Tiene {money(r.paid)} a favor. Lo devuelto deja de contar en Ingresos</span></span><Icon n="chev" c="s chev" /></button>}
+    </div></section>}
     {r.notes && <section className="sec"><div className="sec-h">Lo que nos contó</div><div className="group"><div className="row"><span className="grow" style={{ whiteSpace: "normal" }}>{r.notes}</span></div></div></section>}
     {canMove && ["nueva","conversacion"].includes(r.state) && <section className="sec"><div className="sec-h">Respuestas preparadas</div><div className="group">{TEMPLATES.map(([t, x]) => { const txt = x.replace("{n}", first).replace("{f}", fr); return (
       <div key={t} className="row" style={{ alignItems: "flex-start" }}><span className="grow"><span className="t">{t}</span><span className="st" style={{ whiteSpace: "pre-line", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{txt}</span></span><button className="btn small plain press" onClick={() => copy(txt, toast)}>Copiar</button></div>); })}</div><p className="sec-f">Copia la respuesta y pégala en WhatsApp Business.</p></section>}
@@ -769,5 +776,6 @@ export const SHEETS = {
   room: [(p, S) => S.rooms.find(x => x.id === p.id)?.name || "Espacio", RoomSheet],
   res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
   newTask: ["Nueva tarea", NewTaskSheet], block: ["Bloquear fechas", BlockSheet], task: ["Tarea", TaskSheet], newGuest: ["Nuevo huésped", NewGuestSheet],
-  role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet]
+  role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet],
+  fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet]
 };
