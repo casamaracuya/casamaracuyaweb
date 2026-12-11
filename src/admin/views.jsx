@@ -413,10 +413,13 @@ export function Pagos() {
   const ym = isoOf(T0).slice(0, 7), y = String(T0.getFullYear());
   const sum = f => S.payments.filter(f).reduce((s, p) => s + p.amount, 0);
   const pre = S.reservas.filter(r => r.state === "pre").sort((a, b) => a.in < b.in ? -1 : 1);
+  const canc = new Set(S.reservas.filter(r => r.state === "cancelada").map(r => r.id));
+  const deCanc = sum(p => p.date.startsWith(ym) && canc.has(p.res)), devMes = -sum(p => p.date.startsWith(ym) && p.refund);
   const byMonth = {}; S.payments.slice().sort((a, b) => a.date < b.date ? 1 : -1).forEach(p => { (byMonth[p.date.slice(0, 7)] ||= []).push(p); });
   return <>
     <Head title="Ingresos" lead="Lo que entra por las reservas. La reserva se confirma cuando lo pagado llega al 100 % de su cotización.">
-      <div className="stats"><div className="stat"><b>{money(sum(p => p.date.startsWith(ym)))}</b><span>en {MESL[T0.getMonth()]}</span></div><div className="stat"><b>{money(sum(p => p.date.startsWith(y)))}</b><span>en {y}</span></div><div className="stat"><b>{S.payments.filter(p => p.date.startsWith(ym)).length}</b><span>pagos este mes</span></div></div></Head>
+      <div className="stats"><div className="stat"><b>{money(sum(p => p.date.startsWith(ym)))}</b><span>en {MESL[T0.getMonth()]}</span></div><div className="stat"><b>{money(sum(p => p.date.startsWith(y)))}</b><span>en {y}</span></div><div className="stat"><b>{S.payments.filter(p => p.date.startsWith(ym) && !p.refund).length}</b><span>pagos este mes</span></div></div>
+      {(deCanc > 0 || devMes > 0) && <p className="sec-f">{deCanc > 0 ? `De lo cobrado en ${MESL[T0.getMonth()]}, ${money(deCanc)} es de reservas canceladas (no reembolsable).` : ""}{devMes > 0 ? ` Ya se descontaron ${money(devMes)} devueltos.` : ""}</p>}</Head>
     <section className="sec"><div className="group"><L className="row press" to="reportes"><span className="ico"><Icon n="reportes" c="s" w="f" /></span><span className="grow"><span className="t">Ver los gráficos del año</span><span className="st">Ingresos por mes, temporadas y qué noches se llenan</span></span><Icon n="chev" c="s chev" /></L></div></section>
     {(S.approvals || []).some(a => a.state === "pendiente") && <section className="sec"><div className="sec-h">Cobros por aprobar</div><div className="group">{S.approvals.filter(a => a.state === "pendiente").map(a => { const r = S.reservas.find(x => x.id === a.res);
       return <button key={a.id} className="row press" onClick={() => openSheet("aprob", { id: a.id })}><span className="ico" style={{ background: "var(--s-pre-bg)" }}><Icon n="alert" c="s" w="f" /></span><span className="grow"><span className="t">{r ? G(r.g).name : "Reserva"} · {money(a.pay.monto || (a.pay.monto_original && a.pay.tasa ? a.pay.monto_original / a.pay.tasa : 0))}</span><span className="st">{a.detail}</span></span><Icon n="chev" c="s chev" /></button>; })}</div></section>}
@@ -424,7 +427,7 @@ export function Pagos() {
       <div key={r.id} className="row"><span className="grow"><span className="t">{G(r.g).name}</span><span className="st">{frange(r.in, r.out)}{r.hold ? ` · vence en ${left(r.hold)}` : ""}</span></span><button className="btn small press" onClick={() => openSheet("pay", { id: r.id })}>Registrar</button></div>)}</div></section>}
     {Object.keys(byMonth).length ? Object.entries(byMonth).map(([m, ps]) => { const [yy, mm] = m.split("-"); return (
       <section key={m} className="sec"><div className="sec-h">{MESL[+mm - 1]} {yy} · {money(ps.reduce((s, p) => s + p.amount, 0))}</div><div className="group">{ps.map(p => { const r = S.reservas.find(x => x.id === p.res); return (
-        <button key={p.id} className="row press" onClick={() => r && openSheet("res", { id: r.id })}><span className="ico"><Icon n="check" c="s" w="b" /></span><span className="grow"><span className="t">{r ? G(r.g).name : "Reserva"}</span><span className="st">{p.kind} · {p.method} · {fdate(p.date)}</span></span><span className="val">{money(p.amount)}</span></button>); })}</div></section>); })
+        <button key={p.id} className="row press" onClick={() => r && openSheet("res", { id: r.id })}><span className="ico"><Icon n={p.refund ? "swap" : "check"} c="s" w="b" /></span><span className="grow"><span className="t">{r ? G(r.g).name : "Reserva"}</span><span className="st">{p.kind} · {p.method} · {fdate(p.date)}</span></span><span className="val">{money(p.amount)}</span></button>); })}</div></section>); })
       : <section className="sec"><div className="group"><Empty icon="pagos">Todavía no hay pagos registrados.</Empty></div></section>}
   </>;
 }
@@ -468,7 +471,7 @@ export function Reportes() {
   const sold = S.reservas.filter(r => SOLD.includes(r.state));
   // Ingresos por mes (fecha del pago).
   const inc = Array(12).fill(0), cnt = Array(12).fill(0);
-  S.payments.forEach(p => { if (p.date.startsWith(Y)) { const m = +p.date.slice(5, 7) - 1; inc[m] += p.amount; cnt[m]++; } });
+  S.payments.forEach(p => { if (p.date.startsWith(Y)) { const m = +p.date.slice(5, 7) - 1; inc[m] += p.amount; if (!p.refund) cnt[m]++; } });
   // Noches vendidas y lo cobrado repartido por noche.
   const nightsM = Array(12).fill(0); const seas = { alta: { n: 0, $: 0, all: 0 }, media: { n: 0, $: 0, all: 0 }, baja: { n: 0, $: 0, all: 0 } };
   const dowN = Array(7).fill(0), dowAll = Array(7).fill(0);

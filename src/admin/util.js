@@ -19,7 +19,7 @@ export const anchoMonto = v => ({ width: `${Math.max(String(v ?? "").length, 1) 
 // Códigos de cotización COT-XXXX: se escriben solo los 4 caracteres («48k2», «cot48k2» o «COT-48K2» sirven igual).
 export const normCot = c => { const x = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return x ? (x.startsWith("COT") ? `COT-${x.slice(3)}` : `COT-${x}`) : ""; };
 export const cotCorto = v => String(v || "").toUpperCase().replace(/^\s*COT-?/, "").replace(/[^A-Z0-9]/g, "").slice(0, 4);
-export const money = n => "$" + Math.round(n || 0).toLocaleString("es-VE");
+export const money = n => (n < 0 ? "− $" : "$") + Math.round(Math.abs(n || 0)).toLocaleString("es-VE");
 export const ago = t => { const m = Math.round((Date.now() - t) / 6e4); if (m < 1) return "ahora"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`; return `hace ${Math.round(h / 24)} d`; };
 export const left = t => { const m = Math.max(0, Math.round((t - Date.now()) / 6e4)); const h = Math.floor(m / 60); return h ? `${h} h ${pad(m % 60)} min` : `${m} min`; };
 export const initials = s => (s || "").replace(/^(Familia|Grupo)\s+/i, "").split(/\s+/).filter(w => /^[A-ZÁÉÍÓÚÑ]/.test(w)).slice(0, 2).map(w => w[0]).join("") || "·";

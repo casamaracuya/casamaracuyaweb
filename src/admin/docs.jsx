@@ -264,6 +264,10 @@ const rateFor = (S, night, plan, personas = 0) => {
   const k = rateKey(plan, night), base = toNum(S.rates[k]); if (base == null) return null;
   return base + Math.max(0, personas - BASE_GUESTS) * (toNum(S.rates[`${k}-extra`]) || 0);
 };
+// Total con las tarifas de hoy para unas fechas (cambiar fechas, 0034). null si falta alguna tarifa.
+export const precioTarifas = (S, inD, outD, plan, personas) => {
+  let t = 0; for (let d = inD; d < outD; d = addDays(d, 1)) { const v = rateFor(S, d, plan, personas); if (v == null) return null; t += v; } return t;
+};
 const PAQ = { esencial: ["esencial"], plena: ["plena"], ambos: ["esencial", "plena"] };
 
 export function buildBudget(f, S) {
