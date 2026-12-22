@@ -205,7 +205,10 @@ const real = {
   // Limpieza de solicitudes (0030), solo Dirección: archiva las viejas sin movimiento o borra una de prueba.
   async limpiarSolicitudes(_S, dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: false })); },
   async fijarTasa(_S, eur) { ok(await supabase.rpc("fijar_tasa", { p_eur: eur })); },
-  async actualizarTasa() { const { data, error } = await supabase.functions.invoke("tasa-bcv", { body: { forzar: true } }); if (error) throw new Error("El BCV no respondió. Puedes escribir la tasa a mano."); return data; },
+  async actualizarTasa() { const { data, error } = await supabase.functions.invoke("tasa-bcv", { body: { forzar: true } });
+    if (error) { let m = ""; try { m = (await error.context.json())?.error || ""; } catch { /* sin detalle */ }
+      throw new Error(m || "No se pudo traer la tasa del BCV. Puedes escribirla a mano."); }
+    return data; },
   async cambiarFechas(_S, id, inD, outD, total, motivo) { return ok(await supabase.rpc("cambiar_fechas", { p_reserva: id, p_llegada: inD, p_salida: outD, p_total: total, p_motivo: motivo })); },
   async registrarDevolucion(_S, id, monto, metodo, nota) { return ok(await supabase.rpc("registrar_devolucion", { p_reserva: id, p_monto: monto, p_metodo: metodo, p_nota: nota })); },
   async borrarSolicitud(_S, id) { ok(await supabase.rpc("borrar_solicitud", { p_id: id })); },

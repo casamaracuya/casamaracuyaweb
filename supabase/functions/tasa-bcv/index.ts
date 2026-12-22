@@ -1,6 +1,7 @@
 // Trae la tasa oficial del euro (y del dólar) que publica el BCV y la guarda en «tasas» (0035).
 // La llama el panel cuando la última tasa guardada no es de hoy, o cuando alguien toca «Actualizar».
-// Lee primero www.bcv.org.ve; si no responde, usa bcv.today (copia pública de las mismas cifras).
+// Lee primero www.bcv.org.ve; si no responde (su certificado a veces falla fuera de Venezuela), usa
+// ve.dolarapi.com (la tasa «oficial», que es la del BCV) y por último bcv.today.
 // Solo para el equipo que cobra: Dirección, Administración y Recepción.
 //
 // SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
@@ -29,6 +30,20 @@ async function desdeBCV(): Promise<{ eur: number; usd: number | null; fecha: str
     if (!eur || !(numVE(eur) > 0)) return null;
     return { eur: numVE(eur), usd: usd ? numVE(usd) : null, fecha };
   } catch { return null; } finally { clearTimeout(t); }
+}
+
+async function desdeDolarApi(): Promise<{ eur: number; usd: number | null; fecha: string } | null> {
+  try {
+    const get = async (u: string) => { const r = await fetch(u, { headers: { Accept: "application/json" } }); return r.ok ? await r.json() : null; };
+    const [eu, us] = await Promise.all([get("https://ve.dolarapi.com/v1/euros"), get("https://ve.dolarapi.com/v1/dolares")]);
+    const of = (xs: any) => (Array.isArray(xs) ? xs : [xs]).find((x: any) => x && String(x.fuente).toLowerCase() === "oficial");
+    const e = of(eu), d = of(us);
+    const eur = Number(e?.promedio ?? e?.venta);
+    if (!(eur > 0)) return null;
+    const usd = Number(d?.promedio ?? d?.venta);
+    const f = String(e?.fechaActualizacion || "").slice(0, 10);
+    return { eur, usd: usd > 0 ? usd : null, fecha: /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : hoyVE() };
+  } catch { return null; }
 }
 
 async function desdeCopia(): Promise<{ eur: number; usd: number | null; fecha: string } | null> {
@@ -63,7 +78,8 @@ Deno.serve(async req => {
       if (ya) return json({ ok: true, ...ya, nueva: false });
     }
     let t = await desdeBCV(), fuente = "bcv";
-    if (!t) { t = await desdeCopia(); fuente = "bcv.today"; }
+    if (!t) { t = await desdeDolarApi(); fuente = "bcv (dolarapi)"; }
+    if (!t) { t = await desdeCopia(); fuente = "bcv (bcv.today)"; }
     if (!t) return json({ error: "El BCV no respondió. Escribe la tasa a mano en Tarifas." }, 502);
     // Una corrección a mano del mismo día no se pisa sola.
     const { data: manual } = await db.from("tasas").select("fuente").eq("fecha", t.fecha).maybeSingle();

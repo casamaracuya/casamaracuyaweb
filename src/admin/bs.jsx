@@ -22,7 +22,7 @@ export function CotizarBs({ montos = [] }) {
   return <>
     <section className="sec"><div className="sec-h">Tasa BCV del euro</div><div className="group">
       <div className="row"><span className="grow"><span className="t bs-tasa">{t ? `Bs. ${t.eur.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "Todavía no hay tasa"}</span>
-        <span className="st">{t ? `Por cada euro · ${t.fuente === "manual" ? "anotada a mano" : "del BCV"} · ${fdate(t.fecha)}` : "Se trae sola del BCV al abrir el panel"}</span></span>
+        <span className="st">{t ? `Por cada euro · ${t.fuente === "manual" ? "anotada a mano" : "tasa oficial del BCV"} · ${fdate(t.fecha)}` : "Se trae sola del BCV al abrir el panel"}</span></span>
         {puede && <button type="button" className="btn small plain press" disabled={busy} onClick={actualizar}>{busy ? "Buscando…" : "Actualizar"}</button>}</div>
       {puede && <form className="row" onSubmit={fijar}><label className="k" htmlFor="bsManual">Corregir a mano</label><span className="pre">Bs./€</span>
         <input id="bsManual" style={anchoMonto(manual)} className="field-in money" inputMode="decimal" placeholder="0" value={manual} onChange={e => setManual(e.target.value)} />
