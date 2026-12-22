@@ -28,7 +28,7 @@ const T = {
     intro: "Tu reserva está confirmada. Te esperamos en Adícora, frente al faro. Aquí tienes el comprobante de tu reserva y de tu pago.",
     title: "Comprobante de reserva y pago", n: "N°", emitido: "Emitido",
     llegada: "Llegada", salida: "Salida", desde: "desde las 3:00 PM", hasta: "hasta las 11:00 AM", noches: "Noches", personas: "Personas", plan: "Plan",
-    concepto: "Concepto", total: "Total de la estadía", pagado: "Pagado", saldo: "Saldo pendiente", pagos: "Pagos recibidos",
+    concepto: "Concepto", total: "Total de la estadía", pagado: "Pagado", saldo: "Saldo pendiente", vence: "Se paga hasta el", pagos: "Pagos recibidos",
     ver: "Ver y guardar el comprobante (PDF)", normas: "Normas de la casa",
     fiscal: "Este comprobante no sustituye una factura fiscal. Si necesitas factura, respóndenos este correo.",
     poli: "La tarifa no es reembolsable. Puedes cambiar la fecha avisando con al menos 15 días de anticipación, sujeto a disponibilidad.",
@@ -44,7 +44,7 @@ const T = {
     intro: "Your booking is confirmed. We look forward to welcoming you in Adícora, by the lighthouse. Here is the receipt for your booking and payment.",
     title: "Booking and payment receipt", n: "No.", emitido: "Issued",
     llegada: "Check-in", salida: "Check-out", desde: "from 3:00 PM", hasta: "by 11:00 AM", noches: "Nights", personas: "Guests", plan: "Plan",
-    concepto: "Description", total: "Total for the stay", pagado: "Paid", saldo: "Balance due", pagos: "Payments received",
+    concepto: "Description", total: "Total for the stay", pagado: "Paid", saldo: "Balance due", vence: "Due by", pagos: "Payments received",
     ver: "View and save the receipt (PDF)", normas: "House rules",
     fiscal: "This receipt is not a tax invoice. If you need one, just reply to this email.",
     poli: "Rates are non-refundable. Dates can be changed with at least 15 days' notice, subject to availability.",
@@ -107,7 +107,7 @@ function emailHtml(d: Record<string, any>, lang: "es" | "en") {
         ${row(t.salida, `${esc(date(d.salida))}<br><span style="color:#5f604f;font-size:13px">${t.hasta}</span>`)}
         ${row(t.noches, String(nights))}${row(t.personas, String(d.personas))}${row(t.plan, esc(t.plans[d.plan] || d.plan))}
         ${d.concepto ? row(t.concepto, esc(d.concepto)) : ""}
-        ${row(t.total, money(d.total), true)}${row(t.pagado, money(d.pagado))}${row(t.saldo, money(saldo), true)}
+        ${row(t.total, money(d.total), true)}${row(t.pagado, money(d.pagado))}${row(t.saldo, money(saldo), true)}${saldo > 0 && d.llegada ? row(t.vence, vence(d.llegada, lang)) : ""}
       </table>
       ${pagos ? `<p style="margin:16px 0 4px;font:700 11px/1 ${sans};letter-spacing:.14em;text-transform:uppercase;color:#778B63">${t.pagos}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${pagos}</table>` : ""}
     </td></tr></table>
@@ -123,6 +123,10 @@ function emailHtml(d: Record<string, any>, lang: "es" | "en") {
   </td></tr>
 </table></td></tr></table></body></html>`;
 }
+
+// 0035: el saldo se paga hasta 7 días antes de la llegada.
+const vence = (llegada: string, lang: string) => { const d = new Date(llegada + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 7);
+  return d.toLocaleDateString(lang === "en" ? "en-US" : "es-VE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); };
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

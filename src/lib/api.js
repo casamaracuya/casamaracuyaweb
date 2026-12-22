@@ -132,6 +132,11 @@ const real = {
     S.shopping = (co.data || []).map(c => ({ id: c.id, text: c.texto, done: c.hecho }));
     (me.data || []).forEach(m => S.menus[m.reserva_id] = m.texto);
     (tf.data || []).forEach(t => S.rates[t.clave] = t.monto == null ? "" : String(t.monto));
+    // 0035: la tasa BCV del euro más reciente. Si no es de hoy, se le pide al BCV (función tasa-bcv) sin esperar.
+    const tz = await supabase.from("tasas").select("fecha,eur,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
+    const t0 = tz.error ? null : tz.data?.[0];
+    S.tasa = t0 ? { fecha: t0.fecha, eur: Number(t0.eur), fuente: t0.fuente } : null;
+    if (!tz.error && (!t0 || t0.fecha < hoyVE()) && !pedidaTasa) { pedidaTasa = true; supabase.functions.invoke("tasa-bcv", { body: {} }).catch(() => {}); }
     S.promos = (pr.data || []).map(p => ({ id: p.id, name: p.nombre, on: p.activa }));
     S.team = (pe.data || []).map(p => ({ id: p.id, name: p.nombre, roles: p.roles || [], phone: p.telefono || "" }));
     S.audits = (au.data || []).map(a => ({ id: a.id, res: a.reserva_id, area: a.ambito, level: a.nivel, note: a.nota, at: ms(a.creado) }));
@@ -199,6 +204,8 @@ const real = {
   async anotar(_S, resId, texto) { ok(await supabase.from("conversaciones").insert({ reserva_id: resId, texto, autor: await myId() })); },
   // Limpieza de solicitudes (0030), solo Dirección: archiva las viejas sin movimiento o borra una de prueba.
   async limpiarSolicitudes(_S, dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: false })); },
+  async fijarTasa(_S, eur) { ok(await supabase.rpc("fijar_tasa", { p_eur: eur })); },
+  async actualizarTasa() { const { data, error } = await supabase.functions.invoke("tasa-bcv", { body: { forzar: true } }); if (error) throw new Error("El BCV no respondió. Puedes escribir la tasa a mano."); return data; },
   async cambiarFechas(_S, id, inD, outD, total, motivo) { return ok(await supabase.rpc("cambiar_fechas", { p_reserva: id, p_llegada: inD, p_salida: outD, p_total: total, p_motivo: motivo })); },
   async registrarDevolucion(_S, id, monto, metodo, nota) { return ok(await supabase.rpc("registrar_devolucion", { p_reserva: id, p_monto: monto, p_metodo: metodo, p_nota: nota })); },
   async borrarSolicitud(_S, id) { ok(await supabase.rpc("borrar_solicitud", { p_id: id })); },
@@ -288,6 +295,8 @@ export const api = real;
 
 /* ===================== Web pública ===================== */
 // Cuántas solicitudes archivaría «Limpiar solicitudes viejas», sin tocar nada.
+let pedidaTasa = false;
+const hoyVE = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);   // Venezuela, UTC−4
 export async function contarSolicitudesViejas(dias) { return ok(await supabase.rpc("limpiar_solicitudes", { p_dias: dias, p_simular: true })); }
 
 export async function crearSolicitud(d) {
