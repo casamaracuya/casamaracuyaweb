@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
-import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, rateKeyIn, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { TODAY, fdate, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, rateKeyIn, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
 import { T as WEB } from "../site/i18n.js";
 import { NORMAS } from "../site/normas-data.js";
@@ -180,22 +180,26 @@ const hoja = (p, total) => total > 1 ? ` · Hoja ${p + 1} de ${total}` : "";
 // Pago: el 70 % para reservar va debajo del total de cada paquete, en sus mismas columnas, y luego la nota
 // de cómo se paga el resto (7 días antes de la llegada).
 const ABONO = 0.7, DIAS_SALDO = 7;
-function Reserva70({ b, cols }) {
+// Cotización en bolívares (cuando el cliente paga en Bs.): cada monto en Bs. a la tasa BCV del euro del día,
+// con el precio en dólares pequeño al lado. Vale solo el día de emisión.
+const fmtBs = n => Math.round(n).toLocaleString("es-VE");
+const Monto = ({ v, bs, big }) => bs ? <>{big ? <b>{fmtBs(v * bs.tasa)}</b> : `Bs. ${fmtBs(v * bs.tasa)}`}<small className="dz-usd">$ {fmtN(v)}</small></> : big ? <b>{fmtN(v)}</b> : `$ ${fmtN(v)}`;
+function Reserva70({ b, cols, bs }) {
   return <div className="dz-tr dz-70" style={cols}><span className="dz-eyebrow">Para reservar · 70 %</span>
     {b.paquetes.map(p => { const ab = Math.round((b.totals[p] || 0) * ABONO);
-      return <span key={p} className="n"><b>$ {fmtN(ab)}</b></span>; })}</div>;
+      return <span key={p} className="n"><b>{bs ? `Bs. ${fmtBs(ab * bs.tasa)}` : `$ ${fmtN(ab)}`}</b>{bs && <small className="dz-usd">$ {fmtN(ab)}</small>}</span>; })}</div>;
 }
-function NotaPago({ b }) {
+function NotaPago({ b, bs }) {
   const lim = b.llegada ? new Date(addDays(b.llegada, -DIAS_SALDO) + "T12:00:00").toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: "long" }) : null;
   return <div className="dz-nota-pago">
         <div className="pasos"><div><span className="num">1</span><p><b>Asegura tus fechas con el 70 %.</b> Las fechas se apartan con tu abono y te llega el comprobante.</p></div>
       <div><span className="num">2</span><p><b>El 30 % restante{lim ? <>, hasta el {lim}</> : ", hasta una semana antes de llegar"}.</b> Te lo recordamos por WhatsApp.</p></div></div>
-    <p>Si te resulta más cómodo, también puedes pagar el total desde el principio.</p>
+    <p>Si te resulta más cómodo, también puedes pagar el total desde el principio.{bs && <span className="dz-bs-nota"> Montos en Bs. a la tasa BCV del euro del {fdate(bs.fecha)} (Bs. {bs.tasa.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}), válidos solo ese día.</span>}</p>
   </div>;
 }
-export function budgetSpec(b, corta = false) {
+export function budgetSpec(b, corta = false, bs = null) {
   const both = b.paquetes.length > 1; const p0 = b.paquetes[0];
-  const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},150px)` };
+  const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},${bs ? 178 : 150}px)` };
   const thead = <div className="dz-tr h" style={cols}><span className="dz-eyebrow">Noche</span>
     {both ? b.paquetes.map(p => <span key={p} className="n"><span className="dz-eyebrow">Paquete</span><span className="pk">{p === "plena" ? <em>Plena</em> : "Esencial"}</span></span>)
       : <span className="n dz-eyebrow">Tarifa</span>}</div>;
@@ -209,12 +213,12 @@ export function budgetSpec(b, corta = false) {
     { key: "sec", gap: corta ? 16 : 22, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
     { key: "th", gap: 16, keep: true, el: thead },
     ...b.rows.map((r, i) => ({ key: `r${i}`, cont: "th", keep: i === last, el: <div className={`dz-tr ${i === last ? "last" : ""}`} style={cols}><span>{r.label}</span>
-      {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n">$ {fmtN(r.vals[p])}</span>)}</div> })),
+      {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n"><Monto v={r.vals[p]} bs={bs} /></span>)}</div> })),
     { key: "tot", el: <div className="dz-total"><span className="dz-eyebrow">Total · {b.noches} {b.noches === 1 ? "noche" : "noches"}</span>
-      <div className="nums">{b.paquetes.map(p => <span key={p}><b>{fmtN(b.totals[p])}</b><small>USD</small></span>)}</div></div> },
-    { key: "r70", gap: 0, keep: true, el: <Reserva70 b={b} cols={cols} /> },
+      <div className="nums">{b.paquetes.map(p => <span key={p} className={bs ? "bs" : ""}>{bs ? <><small className="cur">Bs.</small><b>{fmtBs(b.totals[p] * bs.tasa)}</b><small className="dz-usd">$ {fmtN(b.totals[p])}</small></> : <><b>{fmtN(b.totals[p])}</b><small>USD</small></>}</span>)}</div></div> },
+    { key: "r70", gap: 0, keep: true, el: <Reserva70 b={b} cols={cols} bs={bs} /> },
     { key: "ph2", gap: corta ? 14 : 22, keep: true, el: <div className="dz-sec"><h2>Tu reserva en <em>dos pasos</em></h2><span className="rule" /></div> },
-    { key: "pago", gap: 10, el: <NotaPago b={b} /> },
+    { key: "pago", gap: 10, el: <NotaPago b={b} bs={bs} /> },
     ...(corta ? [
       { key: "kh", gap: 14, keep: true, el: <div className="dz-sec"><h2>Antes de <em>reservar</em></h2><span className="rule" /></div> },
       { key: "kn", gap: 10, el: <div className="dz-antes">
@@ -269,7 +273,7 @@ export function budgetSpec(b, corta = false) {
           <div><b className="t">{h}</b>{ls.map((l, x) => <p key={x} dangerouslySetInnerHTML={{ __html: l }} />)}</div></div>)}</div></div> }; })
     ])
   ];
-  const shell = (p, total, children) => <div className={`dz${corta ? " corta" : ""}`} key={p}>
+  const shell = (p, total, children) => <div className={`dz${corta ? " corta" : ""}${bs ? " en-bs" : ""}`} key={p}>
     <Frame />
     {p === 0 ? <><Horizon /><header className="dz-bhead">
       <img src="/logo/logo-dorado.svg" alt="Maracuyá · Relaxing Getaway" />
@@ -278,7 +282,7 @@ export function budgetSpec(b, corta = false) {
     <div className="dz-fill" data-fit>{children}</div>
     <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Adícora, Falcón · WhatsApp {WA_TXT}{hoja(p, total)}</p></footer>
   </div>;
-  return { shell, blocks, conts: { th: thead }, cls: corta ? "corta" : "" };
+  return { shell, blocks, conts: { th: thead }, cls: `${corta ? "corta" : ""}${bs ? " en-bs" : ""}` };
 }
 
 // Tarifa sugerida para una noche (vista Tarifas): el precio base weekend o midweek del plan,
@@ -386,7 +390,9 @@ export function BudgetSheet({ res }) {
   const key = JSON.stringify({ n: b0.nombre, i: b0.fechas ? f.in : "", o: b0.fechas ? f.out : "", ns: b0.noches, p: f.personas, t: b0.totals });
   const b = saved && saved.key === key ? { ...b0, id: saved.id, codigo: saved.codigo, vence: saved.vence } : b0;
   const [formato, setFormato] = useState("corta");
-  const P = usePaged(budgetSpec(b, formato === "corta"));
+  const [moneda, setMoneda] = useState("usd");
+  const bsCot = moneda === "bs" && S.tasa ? { tasa: S.tasa.eur, fecha: S.tasa.fecha } : null;
+  const P = usePaged(budgetSpec(b, formato === "corta", bsCot));
   const setPrice = (p, k, v) => setF(x => ({ ...x, precios: { ...x.precios, [`${p}|${k}`]: v.replace(/[^\d.,]/g, "") } }));
   const setAll = (p, v) => setF(x => { const pr = { ...x.precios }; b.rows.forEach(r => { pr[`${p}|${r.key}`] = v.replace(/[^\d.,]/g, ""); }); return { ...x, precios: pr }; });
   const download = async () => {
@@ -467,6 +473,8 @@ export function BudgetSheet({ res }) {
     <div className="doc-prev">
     <section className="sec"><div className="sec-h">Así queda</div>
       <Seg value={formato} onChange={setFormato} label="Formato de la cotización" options={[["corta", "Corta · una hoja"], ["detallada", "Detallada"]]} />
+      {S.tasa && <div style={{ marginTop: 10 }}><Seg value={moneda} onChange={setMoneda} label="Moneda del PDF" options={[["usd", "En dólares"], ["bs", "En bolívares"]]} /></div>}
+      {moneda === "bs" && S.tasa && <p className="sec-f">A la tasa BCV del euro del {fdate(S.tasa.fecha)} (Bs. {S.tasa.eur.toLocaleString("es-VE", { maximumFractionDigits: 2 })}). Los montos en Bs. valen solo hoy; el precio en dólares va pequeño al lado.</p>}
       <p className="sec-f" style={{ marginBottom: 10 }}>{formato === "corta" ? "El precio, lo que hay que saber antes de reservar y un enlace con QR a las normas completas." : "Todo en el documento: cómo se arma el precio, qué incluye y las normas completas."}</p>
       <Sheets P={P} holder={holder} overMsg="Una nota es más larga que una hoja: divídela en varias líneas." />
       {b.falta && <div className="note"><Icon n="alert" c="s" w="f" /><span>Hay noches sin precio: salen con una raya.</span></div>}

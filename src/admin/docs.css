@@ -251,3 +251,18 @@ textarea.ed-in{resize:vertical; min-height:64px; line-height:1.4}
 .dz-qrcard .em{white-space:nowrap; font-size:8.8px}
 .dz-antes.solo{grid-template-columns:minmax(0,1fr)}
 .dz-antes .lista b{font-weight:500}
+/* Cotización en bolívares: el precio en dólares pequeño debajo */
+.dz-usd{display:block;font-size:9px;color:var(--dz-ink3);letter-spacing:.02em;margin-top:1px;font-weight:400}
+.dz-tr .n .dz-usd{text-align:right}
+.dz-total .nums .dz-usd{margin:2px 0 0;text-align:right;font-size:9.5px}
+.dz-70 .n .dz-usd{font-size:9px}
+.dz-bs-nota{font-style:normal;font-family:var(--dz-sans);font-size:9.5px;color:var(--dz-ink2)}
+.dz.en-bs .dz-tr .n .dz-usd{display:inline;margin-left:6px;font-size:8.5px}
+.dz.en-bs .dz-total .nums > span{width:178px}
+.dz.en-bs .dz-total .nums > span.bs{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:4px}
+.dz.en-bs .dz-total b{font-size:27px}
+.dz.en-bs .dz-total small.cur{font-size:11px;margin:0}
+.dz.en-bs .dz-total .nums .dz-usd{flex-basis:100%;margin-top:2px}
+.dz.en-bs .dz-70 .n b{font-size:19px}
+.dz.en-bs .dz-total{padding-top:8px;padding-bottom:2px}
+.dz.en-bs .dz-tr.dz-70{padding:6px 0 7px}
