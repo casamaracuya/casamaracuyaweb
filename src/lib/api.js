@@ -117,7 +117,7 @@ const real = {
     S.rooms = (ha.data || []).map(h => ({ id: h.id, name: h.nombre, note: h.nota, img: h.foto, state: h.estado, by: h.cambiado_por || null, at: ms(h.cambiado_en) }));
     S.outside = (ex.data || []).map(e => ({ id: e.id, name: e.nombre, ok: e.al_dia, by: e.cambiado_por || null, at: ms(e.cambiado_en) }));
     S.blocks = (bl.data || []).map(b => ({ id: b.id, from: b.desde, to: b.hasta, reason: b.motivo }));
-    S.payments = (pa.data || []).map(p => ({ id: p.id, res: p.reserva_id, amount: +p.monto, method: p.metodo, date: p.fecha, kind: p.tipo, by: p.creado_por,
+    S.payments = (pa.data || []).map(p => ({ id: p.id, res: p.reserva_id, amount: +p.monto, method: p.metodo, date: p.fecha, kind: p.tipo, by: p.creado_por, check: p.verificacion || "",
       currency: p.moneda || "USD", orig: p.monto_original != null ? +p.monto_original : null, rate: p.tasa != null ? +p.tasa : null,
       ref: p.referencia || "", proof: p.comprobante_path || null, cashWith: p.efectivo_lo_tiene || "", at: ms(p.creado) }));
     // Devoluciones (0034): entran como movimientos negativos, así todo lo que suma Ingresos ya las descuenta.

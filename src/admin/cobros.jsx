@@ -30,7 +30,7 @@ export function PayRow({ p }) {
   const open = async () => { const w = window.open("", "_blank"); let url = null; await act(async a => { url = await a.verComprobante(p.proof); }, null, { quiet: true });
     if (url && w) w.location = url; else { w?.close(); toast("No se pudo abrir el comprobante"); } };
   const det = [p.method, p.currency === "Bs" && p.orig ? `Bs. ${p.orig.toLocaleString("es-VE")} a ${p.rate}` : "", p.ref ? `Ref. ${p.ref}` : "", p.cashWith ? `lo tiene ${p.cashWith}` : "", fdate(p.date)].filter(Boolean).join(" · ");
-  return <div className="row"><span className="ico"><Icon n={p.refund ? "swap" : "check"} c="s" w="b" /></span><span className="grow"><span className="t">{p.kind} · {money(p.amount)}</span><span className="st">{det}</span></span>
+  return <div className="row"><span className={`ico ${p.check?.startsWith("No coincide") || p.check?.startsWith("Revisar") ? "ico-warn" : ""}`}><Icon n={p.refund ? "swap" : p.check?.startsWith("No coincide") || p.check?.startsWith("Revisar") ? "alert" : "check"} c="s" w="b" /></span><span className="grow"><span className="t">{p.kind} · {money(p.amount)}</span><span className="st">{det}</span>{p.check && p.check !== "Coincide con el comprobante" && <span className="st pay-check">{p.check}</span>}</span>
     {p.proof && <button type="button" className="btn small plain press" onClick={open}>Ver comprobante</button>}</div>;
 }
 
@@ -113,15 +113,32 @@ function usePay(tot, before, opens, llegada) {
     upd(k, { lectura: { estado: "leyendo" } });
     const d = await leerFotoComprobante(f);
     if (d?.error) return upd(k, { lectura: { estado: d.error === "sin_saldo" || d.error === "sin_llave" || d.error === "llave_invalida" ? "apagada" : "error", texto: d.mensaje } });
-    if (!d.es_comprobante) return upd(k, { lectura: { estado: "no", texto: d.nota || "No parece un comprobante de pago" } });
-    const met = { "Zelle": "Zelle", "Binance (USDT)": "Binance (USDT)", "Pago móvil": "Pago móvil", "Transferencia Bs": "Pago móvil" }[d.metodo]
-      || (d.moneda === "Bs" ? "Pago móvil" : null);
-    setItems(xs => xs.map(x => { if (x.k !== k) return x;
-      const patch = { lectura: { estado: "ok", seguridad: d.seguridad, texto: d.nota || "", leido: d } };
-      if (met && !x.amt && !x.ref) patch.method = met;
-      if (d.monto > 0 && !x.amt) patch.amt = String(d.monto).replace(".", ",");
-      if (d.referencia && !x.ref) patch.ref = String(d.referencia).trim();
-      return { ...x, ...patch }; }));
+    if (!d.es_comprobante) return upd(k, { lectura: { estado: "no", texto: d.nota || "No parece un comprobante de pago", leido: d } });
+    // 0036: el panel NO llena nada. Guarda lo que leyó para compararlo con lo que escribe quien cobra.
+    upd(k, { lectura: { estado: "ok", leido: d } });
+  };
+  // Compara lo escrito con lo que dice el comprobante. Devuelve { tono, titulo, lineas, nota } o null.
+  const verificar = it => { const L = it.lectura; if (!L || L.estado === "leyendo") return null; const c = calc(it);
+    if (L.estado === "apagada" || L.estado === "error") return { tono: "info", titulo: "No se pudo revisar el comprobante", lineas: ["Se guarda la foto igual. Revisa tú que el monto y la referencia coincidan."], nota: "" };
+    const d = L.leido || {};
+    if (L.estado === "no") return { tono: "warn", titulo: "No parece un comprobante de pago", lineas: [L.texto], nota: `Revisar: el archivo no parece un comprobante (${L.texto})` };
+    const lineas = [], dif = [];
+    const leidoTxt = [d.metodo && d.metodo !== "No se ve" ? d.metodo : "", d.monto ? `${d.moneda === "Bs" ? "Bs." : d.moneda === "USD" ? "$" : d.moneda} ${Number(d.monto).toLocaleString("es-VE")}` : "", d.referencia ? `Ref. ${d.referencia}` : ""].filter(Boolean).join(" · ");
+    if (d.seguridad === "baja") dif.push("la foto no se ve clara");
+    if (d.moneda && !["USD", "Bs", "No se ve"].includes(d.moneda)) dif.push(`el pago es en ${{ COP: "pesos colombianos", EUR: "euros" }[d.moneda] || "otra moneda"}`);
+    const escrito = c.bs ? num(it.amt) : numUsd(it.amt);
+    if (d.monto > 0 && escrito > 0 && ["USD", "Bs"].includes(d.moneda)) {
+      if ((d.moneda === "Bs") !== c.bs) dif.push(`el comprobante es en ${d.moneda === "Bs" ? "bolívares" : "dólares"}`);
+      else if (Math.abs(d.monto - escrito) > Math.max(1, d.monto * 0.005)) dif.push(`el monto del comprobante es ${d.moneda === "Bs" ? "Bs." : "$"} ${Number(d.monto).toLocaleString("es-VE")} y escribiste ${c.bs ? "Bs." : "$"} ${escrito.toLocaleString("es-VE")}`);
+    }
+    const nr = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (d.referencia && !c.cash && it.ref.trim()) { const a = nr(d.referencia), b = nr(it.ref); if (a && b && !a.includes(b) && !b.includes(a)) dif.push(`la referencia del comprobante es ${d.referencia}`); }
+    const mapa = { "Zelle": "Zelle", "Binance (USDT)": "Binance (USDT)", "Pago móvil": "Pago móvil", "Transferencia Bs": "Pago móvil" };
+    if (mapa[d.metodo] && mapa[d.metodo] !== it.method && !c.cash) dif.push(`el comprobante parece de ${d.metodo}`);
+    if (leidoTxt) lineas.push(`Se lee: ${leidoTxt}`);
+    if (!dif.length) return { tono: "ok", titulo: escrito > 0 ? "Coincide con el comprobante" : "Comprobante leído", lineas, nota: escrito > 0 ? "Coincide con el comprobante" : "" };
+    return { tono: "warn", titulo: "No coincide del todo con el comprobante", lineas: [...lineas, ...dif.map(x => x.charAt(0).toUpperCase() + x.slice(1) + ".")],
+      nota: `No coincide con el comprobante: ${dif.join("; ")}`.slice(0, 400), dif: true };
   };
   const check = () => {
     if (items.some(it => it.lectura?.estado === "leyendo")) return "Espera un momento: todavía se está leyendo un comprobante.";
@@ -140,7 +157,7 @@ function usePay(tot, before, opens, llegada) {
   };
   const payloads = paths => items.map((it, i) => { const c = calc(it);
     return { monto: c.bs ? null : c.usd, metodo: it.method, moneda: c.moneda, monto_original: c.bs ? num(it.amt) : null, tasa: c.bs ? numUsd(it.rate) : null,
-      referencia: c.cash ? "" : it.ref.trim(), comprobante: paths[i], efectivo_lo_tiene: c.cash ? it.cashWith.trim() : "" }; });
+      referencia: c.cash ? "" : it.ref.trim(), comprobante: paths[i], efectivo_lo_tiene: c.cash ? it.cashWith.trim() : "", verificacion: verificar(it)?.nota || "" }; });
   const files = items.map(it => it.file);
   const avisos = [];
   if (opens && sum > 0 && pct != null && pct < ABONO_NORMAL) avisos.push(`El abono es del ${pct} %. Lo normal para reservar es el ${ABONO_NORMAL} %: puedes seguir igual.`);
@@ -172,14 +189,13 @@ function usePay(tot, before, opens, llegada) {
           <label className="proof press" htmlFor={`payProof${sx}`}>
             {it.preview ? <img src={it.preview} alt={`Comprobante del pago ${i + 1}`} /> : <span className="ico"><Icon n={it.file ? "check" : "camera"} c="s" /></span>}
             <span className="grow"><span className="t">{it.file ? (it.preview ? "Cambiar la foto" : it.file.name) : c.cash ? "Foto del recibo firmado" : "Subir foto o PDF del comprobante"}</span>
-              <span className="st">{c.cash ? "El cliente firma el recibo de caja y le tomas una foto" : it.file ? "Captura de la transferencia, pago móvil, Zelle o Binance" : "Puedes elegir varias fotos a la vez: cada una queda como un pago"}</span></span>
+              <span className="st">{c.cash ? "El cliente firma el recibo de caja y le tomas una foto" : it.file ? "Captura de la transferencia, pago móvil, Zelle o Binance" : "Puedes elegir varias fotos a la vez. El panel revisa que coincidan con lo que escribas"}</span></span>
             <input type="file" id={`payProof${sx}`} accept="image/*,application/pdf" multiple className="sr" onChange={e => pick(it.k, e)} /></label>
-          {it.lectura && <p className={`lectura ${it.lectura.estado}${it.lectura.seguridad === "baja" ? " baja" : ""}`} aria-live="polite">
-            {it.lectura.estado === "leyendo" ? "Leyendo el comprobante…"
-              : it.lectura.estado === "ok" ? <>Leído{it.lectura.leido?.metodo && it.lectura.leido.metodo !== "No se ve" ? ` · ${it.lectura.leido.metodo}` : ""}{it.lectura.leido?.monto ? ` · ${it.lectura.leido.moneda === "Bs" ? "Bs." : "$"} ${Number(it.lectura.leido.monto).toLocaleString("es-VE")}` : ""}{it.lectura.leido?.referencia ? ` · Ref. ${it.lectura.leido.referencia}` : ""}. {it.lectura.seguridad === "baja" ? "No se veía muy claro: revisa bien el monto y la referencia." : "Revisa que esté bien antes de guardar."}{it.lectura.texto ? ` ${it.lectura.texto}` : ""}</>
-              : it.lectura.estado === "no" ? `${it.lectura.texto}. Si sí es el comprobante, escribe el monto y la referencia a mano.`
-              : it.lectura.estado === "apagada" ? "La lectura automática no está disponible ahora: escribe el monto y la referencia a mano."
-              : "No se pudo leer automáticamente: escribe el monto y la referencia a mano."}</p>}
+          {it.lectura?.estado === "leyendo" && <p className="lectura leyendo" aria-live="polite">Revisando el comprobante…</p>}
+          {(() => { const v = verificar(it); if (!v) return null;
+            return <div className={`quote ${v.tono} verif`} aria-live="polite"><div className="q-h"><Icon n={v.tono === "ok" ? "check" : v.tono === "warn" ? "alert" : "receipt"} c="s" w="f" /><b>{v.titulo}</b></div>
+              {v.lineas.map(l => <span key={l} className="q-f">{l}</span>)}
+              {v.dif && <span className="q-f">Puedes registrarlo igual: el pago queda guardado con esta nota para que se revise.</span>}</div>; })()}
         </section>
       </div>; })}
     {items.length < 20 && <button type="button" className="btn plain press add-pay" onClick={() => setItems(xs => [...xs, nuevo()])}><Icon n="plus" w="b" />Agregar otro pago</button>}
@@ -314,18 +330,16 @@ export function PaySheet({ id }) {
     else { await act(a => a.enviarComprobante(r.id), null, { quiet: true }); toast(res?.falta > 0 ? `Pago registrado. Falta ${money(res.falta)}` : "Pago registrado: la reserva quedó pagada completa"); }
     setBusy(false); openSheet("res", { id: r.id });
   };
-  return <form className="form form-2col" onSubmit={submit}><div className="col-a">
-    <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">{frange(r.in, r.out)} · {nights(r)} noches · {r.people} personas</div></div></div>
+  return <form className="form" onSubmit={submit}>    <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">{frange(r.in, r.out)} · {nights(r)} noches · {r.people} personas</div></div></div>
     {Q.view}
     <section className="sec"><div className="sec-h">Para el comprobante del huésped</div><div className="group">
       <div className="row"><label className="k" htmlFor="payTot">Total de la estadía</label><span className="pre">$</span><input id="payTot" style={anchoMonto(Q.locked ? String(tot) : total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : total} disabled={Q.locked} onChange={e => setTotal(e.target.value)} /></div>
       <div className="row"><label className="k" htmlFor="payCon">Concepto</label><input id="payCon" className="field-in" value={concept} onChange={e => setConcept(e.target.value)} autoComplete="off" /></div>
     </div><p className="sec-f">{P.confirms ? "Con este abono la reserva se confirma, recibe su código y el huésped recibe el comprobante con lo pagado y lo que falta." : "Cada pago se suma al comprobante del huésped."}</p></section>
-    </div><div className="col-b">
     {P.summary}{P.fields}
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
-  </div></form>;
+  </form>;
 }
 
 /* ---------- Reserva pagada: cliente + estadía + pago del 100 % en un solo paso ---------- */
@@ -382,8 +396,7 @@ export function PaidSheet({ date }) {
     else await afterConfirm(act, toast, id, res);
     setBusy(false); openSheet("res", { id });
   };
-  return <form className="form form-2col" onSubmit={submit}><div className="col-a">
-    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
+  return <form className="form" onSubmit={submit}>    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
     {Q.view}
     <p className="sec-f">¿Tiene cotización? Escribe el código y se llenan solos el nombre, las fechas, las personas y el total.</p>
     <section className="sec"><div className="sec-h">Cliente</div><div className="group">
@@ -414,11 +427,10 @@ export function PaidSheet({ date }) {
         <div className="row"><label className="k" htmlFor="rpTot">Total de la estadía</label><span className="pre">$</span><input id="rpTot" style={anchoMonto(Q.locked ? String(tot) : f.total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : f.total} disabled={Q.locked} onChange={e => set("total", e.target.value)} /></div>
       </div></section>}
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
-    </div><div className="col-b">
     {P.summary}{P.fields}
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : P.completes ? "Confirmar la reserva pagada" : "Confirmar la reserva con el abono"}</button></div>
-  </div></form>;
+  </form>;
 }
 
 /* ---------- Solicitudes (0019): cupo, posibles duplicados y la conversación ---------- */

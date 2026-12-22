@@ -28,7 +28,7 @@ const HERRAMIENTA = {
     properties: {
       es_comprobante: { type: "boolean", description: "true solo si la imagen es un comprobante o captura de un pago o transferencia" },
       metodo: { type: "string", enum: ["Zelle", "Binance (USDT)", "Pago móvil", "Transferencia Bs", "Efectivo", "Otro", "No se ve"] },
-      moneda: { type: "string", enum: ["USD", "Bs", "No se ve"] },
+      moneda: { type: "string", enum: ["USD", "Bs", "COP", "EUR", "Otra", "No se ve"], description: "USD dólares, Bs bolívares, COP pesos colombianos, EUR euros. Fíjate en el símbolo y el país del banco." },
       monto: { type: ["number", "null"], description: "Monto pagado, como número (sin separadores de miles). null si no se lee." },
       referencia: { type: ["string", "null"], description: "Número de referencia, confirmación u ID de la orden, tal como aparece. null si no hay." },
       fecha: { type: ["string", "null"], description: "Fecha del pago en formato AAAA-MM-DD si se ve. null si no." },
@@ -46,6 +46,7 @@ Lee solo lo que se ve en la imagen. No inventes ni completes datos.
 - Binance muestra USDT, un ID de orden o de transacción.
 - Pago móvil o transferencia en bolívares muestran «Bs.» o «VES», banco, referencia y a veces el teléfono.
 - En Venezuela los montos en bolívares usan punto para miles y coma para decimales: «1.015.207,50» es 1015207.5.
+- Distingue bien la moneda: «$» en Zelle o USDT es dólar; «Bs.», «VES» o un banco venezolano es bolívar; «COP», «pesos» o bancos colombianos (Bancolombia, Nequi, Daviplata) son pesos colombianos; «€» es euro. Si no estás seguro, pon «No se ve».
 - Si ves varios montos (comisión, saldo), el monto es lo que se pagó o transfirió.
 Si la imagen no es un comprobante de pago, pon es_comprobante=false y explica en nota qué es.`;
 
