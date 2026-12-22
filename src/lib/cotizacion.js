@@ -7,10 +7,10 @@ export const cotizacionUrl = id => `${SITE_URL}/cotizacion?c=${id}`;
 
 // Las 4 notas que pidió Dirección para la cotización. `codigo`: el COT- de la cotización, si ya tiene.
 export const NOTAS_CORTAS = [
-  ["Para reservar", "Para que tu reserva quede confirmada te pedimos un abono del 70 % lo antes posible. Las fechas no se apartan sin pago: tiene prioridad quien realice el abono primero."],
-  ["Horarios", "Check-in a partir de las 3:00 PM y check-out hasta las 11:00 AM."],
-  ["Cambios de fecha", "Puedes cambiar tu fecha avisando con al menos 2 semanas de anticipación, hasta un máximo de 2 veces y sujeto a disponibilidad. Fuera de estas condiciones la reserva se pierde y el abono no es reembolsable."],
-  ["Métodos de pago", "Efectivo en dólares, Zelle o USDT (Binance). Te enviamos los datos por WhatsApp."]
+  ["Disponibilidad", "Las fechas no se apartan sin pago: tiene prioridad quien realice el abono primero."],
+  ["Horarios", "Check-in desde las 3:00 PM y check-out hasta las 11:00 AM."],
+  ["Cambios de fecha", "Avisando con 2 semanas, hasta 2 veces y sujeto a disponibilidad. Fuera de esto, la reserva se pierde y el abono no se reembolsa."],
+  ["Métodos de pago", "Zelle, USDT (Binance), pago móvil, o efectivo en dólares o bolívares. Te enviamos los datos por WhatsApp."]
 ];
 
 // Código QR como imagen SVG (data:), con el color de la tinta de los documentos.

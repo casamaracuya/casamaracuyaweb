@@ -220,3 +220,34 @@ textarea.ed-in{resize:vertical; min-height:64px; line-height:1.4}
 .dz-qrbox p b{font-weight:600}
 .dz.corta .dz-tr:not(.h){padding:7px 0}
 .dz.corta .dz-total{padding:12px 0 14px}
+/* 70 % para reservar, debajo del total, y la nota de pago */
+.dz-tr.dz-70{align-items:center; padding:10px 0 12px; border-bottom:1px dotted var(--dz-dash)}
+.dz-70 .n b{font:400 22px/1.1 var(--dz-serif); color:var(--dz-green)}
+.dz-nota-pago{padding:2px 0 0}
+.dz-nota-pago .pasos{display:grid; grid-template-columns:1fr 1fr; gap:0; margin-top:2px}
+.dz-nota-pago .pasos > div{display:flex; gap:12px; align-items:flex-start; padding-right:18px}
+.dz-nota-pago .pasos > div + div{padding:0 0 0 18px; border-left:1px solid var(--dz-line)}
+.dz-nota-pago .num{flex:none; width:24px; height:24px; border-radius:50%; border:1px solid var(--dz-green); color:var(--dz-green); display:grid; place-items:center; font:400 13px/1 var(--dz-serif)}
+.dz-nota-pago .pasos p{margin:0; font-size:11px; line-height:1.5}
+.dz-nota-pago .pasos b{font-weight:500}
+.dz-nota-pago > p{margin:10px 0 0; font:italic 400 11.5px/1.4 var(--dz-serif); color:var(--dz-ink2)}
+/* Antes de reservar: notas a la izquierda, QR a la derecha */
+.dz-antes{display:grid; grid-template-columns:minmax(0,1fr) 226px; gap:24px; align-items:start}
+.dz-antes .lista > div{display:grid; grid-template-columns:104px minmax(0,1fr); gap:12px; padding:7px 0; border-top:1px dotted var(--dz-dash)}
+.dz-antes .lista > div:first-child{border-top:0; padding-top:1px}
+.dz-antes .lista .dz-eyebrow{padding-top:2px; letter-spacing:.2em; font-size:8.5px}
+.dz-antes .lista p{margin:0; font-size:10.8px; line-height:1.45}
+.dz-qrcard{display:grid; grid-template-columns:66px minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center; padding:10px 12px; border:1px solid var(--dz-line); border-radius:12px; background:#fff}
+.dz-qrcard > a:first-child,.dz-qrcard > .dz-qr-falta{grid-row:1 / span 4}
+.dz-qrcard img,.dz-qrcard .dz-qr-falta{width:66px; height:66px; display:block}
+.dz-qrcard .dz-eyebrow{font-size:7.5px; letter-spacing:.2em}
+.dz-qrcard .url{font:400 13.5px/1.2 var(--dz-serif); color:var(--dz-ink); text-decoration:none}
+.dz-qrcard p{margin:0; font-size:9.2px; line-height:1.4; color:var(--dz-ink2)}
+.dz-qrcard .ct a{color:var(--dz-green); text-decoration:none}
+.dz.corta .dz-total{border-bottom:0; padding-bottom:4px}
+.dz.corta .dz-tr.dz-70{padding:8px 0 9px}
+.dz.corta .dz-tr .pk{font-size:21px; margin-top:3px}
+.dz.corta .dz-tr.h{padding-bottom:7px}
+.dz-qrcard .em{white-space:nowrap; font-size:8.8px}
+.dz-antes.solo{grid-template-columns:minmax(0,1fr)}
+.dz-antes .lista b{font-weight:500}
