@@ -1,4 +1,4 @@
-// Lee la foto de un comprobante de pago con Claude (visión) y devuelve lo que trae: si es un
+// Lee la foto (o el PDF) de un comprobante de pago con Claude (visión) y devuelve lo que trae: si es un
 // comprobante, el método, la moneda, el monto, la referencia y la fecha. El panel llena los campos
 // y la persona que cobra SIEMPRE revisa y confirma antes de guardar; nada se registra desde aquí.
 // Solo para quien cobra: Dirección, Administración y Recepción.
@@ -67,7 +67,11 @@ Deno.serve(async req => {
     const { imagen, tipo } = await req.json().catch(() => ({}));
     if (typeof imagen !== "string" || imagen.length < 100) return json({ error: "Falta la imagen" }, 400);
     if (imagen.length > 7_000_000) return json({ error: "La imagen es muy grande" }, 413);
+    const pdf = tipo === "application/pdf";
     const mt = TIPOS.includes(tipo) ? tipo : "image/jpeg";
+    // Un PDF va como documento (Claude lo lee igual que una foto); una imagen, como imagen.
+    const archivo = pdf ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: imagen } }
+      : { type: "image", source: { type: "base64", media_type: mt, data: imagen } };
 
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -76,7 +80,7 @@ Deno.serve(async req => {
         model: MODELO, max_tokens: 400, system: INSTRUCCIONES,
         tools: [HERRAMIENTA], tool_choice: { type: "tool", name: "comprobante" },
         messages: [{ role: "user", content: [
-          { type: "image", source: { type: "base64", media_type: mt, data: imagen } },
+          archivo,
           { type: "text", text: "Lee este comprobante." }
         ] }]
       })
