@@ -67,11 +67,18 @@ function useQuote(ctx, totIn, after) {
       {ok ? <span className="q-ok"><Icon n="check" c="s" w="b" />Confirmado: el total es el de la cotización</span>
         : <button type="button" className="btn small press" onClick={() => setOk(true)}><Icon n="check" w="b" />Confirmar lo que se cobra</button>}
     </div>}
-    {show && <div className="quote warn"><div className="q-h"><Icon n="alert" c="s" w="f" /><b>El cobro no coincide</b></div>
-      <ul>{diffs.map(d => <li key={d}>{d}</li>)}</ul>
-      <label htmlFor="payWhy" className="q-l">Motivo para Administración</label>
-      <textarea id="payWhy" className="field-full" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: precio especial acordado por teléfono" />
-      <p className="q-f">El pago queda en espera hasta que Administración lo apruebe.</p></div>}
+    {show && <div className="aprob-card">
+      <div className="ap-head"><span className="ap-ico"><Icon n="alert" c="s" w="f" /></span>
+        <div><b>Este cobro necesita aprobación</b><span>No coincide con la cotización{q ? ` ${q.code}` : ""}.</span></div></div>
+      {q && qTotal != null && after > qTotal && <div className="ap-cmp">
+        <div><span>Cotizado</span><b>{money(qTotal)}</b></div>
+        <div><span>Con este pago</span><b>{money(after)}</b></div>
+        <div className="dif"><span>Diferencia</span><b>+{money(after - qTotal)}</b></div></div>}
+      {diffs.filter(d => !(q && qTotal != null && after > qTotal && d.startsWith("Con este pago"))).length > 0 &&
+        <ul className="ap-list">{diffs.filter(d => !(q && qTotal != null && after > qTotal && d.startsWith("Con este pago"))).map(d => <li key={d}>{d}</li>)}</ul>}
+      <label htmlFor="payWhy" className="ap-l">¿Por qué es distinto?</label>
+      <textarea id="payWhy" className="field-full" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: se sumaron 2 personas y el cliente ya pagó la diferencia" />
+      <p className="ap-foot"><Icon n="clock" c="s" />El pago queda en espera hasta que Administración lo apruebe.</p></div>}
   </section>;
   return { view, q, tot, diffs, show, reason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
 }
