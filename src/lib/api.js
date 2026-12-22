@@ -304,11 +304,13 @@ const hoyVE = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
 // devuelve lo que leyó: { ok, es_comprobante, metodo, moneda, monto, referencia, fecha, seguridad, nota }
 // o { error, mensaje }. Nunca lanza: si falla, el panel sigue y la persona escribe los datos a mano.
 export async function leerFotoComprobante(file) {
-  if (!supabase || !/^image\//.test(file?.type || "")) return { error: "no_imagen" };
+  const pdf = file?.type === "application/pdf";
+  if (!supabase || !(pdf || /^image\//.test(file?.type || ""))) return { error: "no_imagen" };
+  if (pdf && file.size > 4.5e6) return { error: "no_leyo", mensaje: "El PDF es muy grande para leerlo" };
   try {
-    const f = await shrinkImage(file, 1100);
+    const f = pdf ? file : await shrinkImage(file, 1100);
     const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(f); });
-    const { data, error } = await supabase.functions.invoke("leer-comprobante", { body: { imagen: b64, tipo: f.type } });
+    const { data, error } = await supabase.functions.invoke("leer-comprobante", { body: { imagen: b64, tipo: pdf ? "application/pdf" : f.type } });
     if (error) { let d = {}; try { d = await error.context.json(); } catch { /* sin detalle */ } return { error: d.error || "no_leyo", mensaje: d.mensaje || d.error || "" }; }
     return data || { error: "no_leyo" };
   } catch (e) { return { error: "no_leyo", mensaje: String(e?.message || e) }; }

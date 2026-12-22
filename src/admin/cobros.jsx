@@ -109,7 +109,7 @@ function usePay(tot, before, opens, llegada) {
     nuevos.forEach(({ k: kk, f }) => leer(kk, f)); };
   // 0036: lectura automática. Llena solo los campos vacíos y deja todo a la vista para que se revise.
   const leer = async (k, f) => {
-    if (!/^image\//.test(f.type)) return;
+    if (!/^image\//.test(f.type) && f.type !== "application/pdf") return;
     upd(k, { lectura: { estado: "leyendo" } });
     const d = await leerFotoComprobante(f);
     if (d?.error) return upd(k, { lectura: { estado: d.error === "sin_saldo" || d.error === "sin_llave" || d.error === "llave_invalida" ? "apagada" : "error", texto: d.mensaje } });
@@ -314,16 +314,18 @@ export function PaySheet({ id }) {
     else { await act(a => a.enviarComprobante(r.id), null, { quiet: true }); toast(res?.falta > 0 ? `Pago registrado. Falta ${money(res.falta)}` : "Pago registrado: la reserva quedó pagada completa"); }
     setBusy(false); openSheet("res", { id: r.id });
   };
-  return <form className="form" onSubmit={submit}>
+  return <form className="form form-2col" onSubmit={submit}><div className="col-a">
     <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">{frange(r.in, r.out)} · {nights(r)} noches · {r.people} personas</div></div></div>
-    {Q.view}{P.summary}{P.fields}
+    {Q.view}
     <section className="sec"><div className="sec-h">Para el comprobante del huésped</div><div className="group">
       <div className="row"><label className="k" htmlFor="payTot">Total de la estadía</label><span className="pre">$</span><input id="payTot" style={anchoMonto(Q.locked ? String(tot) : total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : total} disabled={Q.locked} onChange={e => setTotal(e.target.value)} /></div>
       <div className="row"><label className="k" htmlFor="payCon">Concepto</label><input id="payCon" className="field-in" value={concept} onChange={e => setConcept(e.target.value)} autoComplete="off" /></div>
     </div><p className="sec-f">{P.confirms ? "Con este abono la reserva se confirma, recibe su código y el huésped recibe el comprobante con lo pagado y lo que falta." : "Cada pago se suma al comprobante del huésped."}</p></section>
+    </div><div className="col-b">
+    {P.summary}{P.fields}
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
-  </form>;
+  </div></form>;
 }
 
 /* ---------- Reserva pagada: cliente + estadía + pago del 100 % en un solo paso ---------- */
@@ -351,6 +353,9 @@ export function PaidSheet({ date }) {
   const P = usePay(tot, 0, true, f.in);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
+  // Con una cotización encontrada, la estadía queda fija (se ve, no se edita) salvo que se toque «Modificar».
+  const [editar, setEditar] = useState(false);
+  const deCot = !!Q.q && !!Q.q.in && Q.locked && !editar;
   // Al poner el código de una cotización se llena lo que ella ya sabe: nombre, fechas, personas, bebés y el plan (si trae uno solo).
   const filled = useRef(null);
   useEffect(() => { const q = Q.q; if (!q || filled.current === q.id) return; filled.current = q.id;
@@ -377,7 +382,7 @@ export function PaidSheet({ date }) {
     else await afterConfirm(act, toast, id, res);
     setBusy(false); openSheet("res", { id });
   };
-  return <form className="form" onSubmit={submit}>
+  return <form className="form form-2col" onSubmit={submit}><div className="col-a">
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
     {Q.view}
     <p className="sec-f">¿Tiene cotización? Escribe el código y se llenan solos el nombre, las fechas, las personas y el total.</p>
@@ -391,19 +396,29 @@ export function PaidSheet({ date }) {
         <span>{S.guests[r.g]?.name} · {frange(r.in, r.out)} · {r.people} pers. · {PLAN[r.plan].short} · llegó por {r.channel}</span>
         <button type="button" className="btn small press" onClick={() => useSol(r)}>Usar esta solicitud</button></div>)}
       <span className="q-f">Así no queda duplicada: se registra el pago en esa solicitud y pasa a Reservas con su código.</span></div>}
-    <section className="sec"><div className="sec-h">Estadía</div><Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} />
+    {deCot ? <section className="sec"><div className="sec-h pay-h"><span>Estadía · de la cotización {Q.q.code}</span><button type="button" className="link-btn" onClick={() => setEditar(true)}>Modificar</button></div>
+      {Object.keys(Q.q.totals || {}).length > 1 && <Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} />}
+      <div className="group kv cot-lock" style={{ marginTop: 10 }}>
+        <KV k="Plan" v={PLAN[f.plan].name} />
+        <KV k="Fechas" v={`${frange(f.in, f.out)} · ${n} ${n === 1 ? "noche" : "noches"}`} />
+        <KV k="Personas" v={`${f.people}${f.babies ? ` + ${f.babies} ${f.babies === 1 ? "bebé" : "bebés"}` : ""}`} />
+        <div className="row"><label className="k" htmlFor="rpPet">Viene con mascota</label><Switch id="rpPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
+        <KV k="Total de la estadía" v={money(tot)} />
+      </div><p className="sec-f">Viene de la cotización, así que no se puede cambiar por error. Si el cliente cambió algo, toca «Modificar»: el cobro quedará para aprobación si no coincide.</p></section>
+    :     <section className="sec"><div className="sec-h">Estadía</div><Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} />
       <div className="group" style={{ marginTop: 10 }}>
         <div className="row rf-row"><RangoFechas id="rpFechas" inD={f.in} outD={f.out} busy={ocupadas(S)} min={TODAY} onChange={(i, o) => setF(x => ({ ...x, in: i, out: o }))} /></div>
         <div className="row"><span className="k" id="rpPeopleL">Personas</span><div className="stepper" role="group" aria-labelledby="rpPeopleL"><button type="button" onClick={() => set("people", Math.max(1, f.people - 1))} aria-label="Una persona menos">−</button><output>{f.people}</output><button type="button" onClick={() => set("people", Math.min(12, f.people + 1))} aria-label="Una persona más">+</button></div></div>
         <div className="row"><span className="k" id="rpBabiesL">Bebés <small style={{ display: "block", fontWeight: 500, color: "var(--ink3)" }}>menores de 3 años, no pagan</small></span><div className="stepper" role="group" aria-labelledby="rpBabiesL"><button type="button" onClick={() => set("babies", Math.max(0, f.babies - 1))} aria-label="Un bebé menos">−</button><output>{f.babies}</output><button type="button" onClick={() => set("babies", Math.min(2, f.babies + 1))} aria-label="Un bebé más">+</button></div></div>
         <div className="row"><label className="k" htmlFor="rpPet">Viene con mascota</label><Switch id="rpPet" checked={f.pet} onChange={v => set("pet", v)} /></div>
         <div className="row"><label className="k" htmlFor="rpTot">Total de la estadía</label><span className="pre">$</span><input id="rpTot" style={anchoMonto(Q.locked ? String(tot) : f.total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : f.total} disabled={Q.locked} onChange={e => set("total", e.target.value)} /></div>
-      </div></section>
-    {P.summary}{P.fields}
+      </div></section>}
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
+    </div><div className="col-b">
+    {P.summary}{P.fields}
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : P.completes ? "Confirmar la reserva pagada" : "Confirmar la reserva con el abono"}</button></div>
-  </form>;
+  </div></form>;
 }
 
 /* ---------- Solicitudes (0019): cupo, posibles duplicados y la conversación ---------- */
