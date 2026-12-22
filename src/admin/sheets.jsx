@@ -294,6 +294,11 @@ Te envío la presentación completa en PDF 📎
   ["Sin cupo", "Hola {n}, qué pena: las fechas {f} ya están tomadas. ¿Te sirve otra fecha cercana?"]
 ];
 // Mensaje de despedida: va por WhatsApp al día siguiente de la salida, con el enlace de reseña.
+// 0037: recordatorio del saldo (lo mismo que en el comprobante, sin el enlace).
+export const recordatorioSaldo = (r, first) => { const saldo = Math.max(0, (r.total || 0) - (r.paid || 0)); const v = addDays(r.in, -7);
+  const f = d => new Date(d + "T12:00:00").toLocaleDateString(r.lang === "en" ? "en-US" : "es-VE", { weekday: "long", day: "numeric", month: "long" });
+  return r.lang === "en" ? `Hi ${first}! A friendly reminder from Casa Maracuyá 🌊 Your stay is coming up on ${f(r.in)}. The remaining balance of ${money(saldo)} is due by ${f(v)}. Thank you!`
+    : `¡Hola ${first}! Te escribimos de Casa Maracuyá 🌊 Ya se acerca tu estadía del ${f(r.in)}. Te recordamos que el saldo de ${money(saldo)} se paga hasta el ${f(v)}. ¡Gracias!`; };
 export const despedida = (r, first) => r.lang === "en"
   ? `Hi ${first}! We hope you made it home safely 🌊\n\nThank you for choosing Casa Maracuyá. It was a pleasure having you in Adícora, and we hope you take the sea, the breeze and many good memories with you.\n\nIf you enjoyed your stay, a Google review would mean a lot to us: ${REVIEW_URL}\n\nThe house will be waiting for you next time ✨`
   : `¡Hola ${first}! Esperamos que hayan llegado bien a casa 🌊\n\nGracias por elegir Casa Maracuyá. Fue un gusto tenerlos estos días en Adícora y ojalá se lleven el mar, el viento y muchos buenos recuerdos.\n\nSi te gustó la experiencia, nos ayudas muchísimo dejando tu reseña en Google: ${REVIEW_URL}\n\nLa casa queda esperándolos para la próxima ✨`;
@@ -309,6 +314,7 @@ export function ResSheet({ id }) {
   const fi = FLOW.indexOf(r.state); const fr = frange(r.in, r.out); const first = g.name.split(" ")[0];
   const cambios = (S.dateChanges || []).filter(c => c.res === r.id);
   // Al cancelar o archivar ya no queda nada que hacer en la reserva: la ficha se cierra sola.
+  const [llegar, setLlegar] = useState(false);
   const step = async (to, msg) => { setErr(""); const e = await act(a => a.cambiarEstado(r.id, to), msg); if (e) setErr(e); else if (["cancelada","rechazada","no_siguio"].includes(to)) closeSheet(); };
   const wa = g.phone && g.phone.replace(/\D/g, "").length > 6 ? `https://wa.me/${g.phone.replace(/\D/g, "")}` : "https://wa.me/";
   let actions = null;
@@ -323,8 +329,18 @@ export function ResSheet({ id }) {
         {!c.free && <button className="btn danger press" onClick={() => step("rechazada", "Archivada: sin cupo")}>Archivar: sin cupo</button>}</>; }
     if (canMove && r.state === "conversacion") actions = <>{canPay && <button className="btn press" onClick={() => openSheet("pay", { id: r.id })}><Icon n="pagos" w="f" />Registrar el pago y crear la reserva</button>}<button className={`btn ${canPay ? "plain" : ""} press`} onClick={() => step("pre", "Fechas apartadas por 24 horas")}><Icon n="lock" w="f" />Apartar las fechas 24 horas</button><button className="btn danger press" onClick={() => step("rechazada", "Archivada: sin cupo")}>No hay cupo</button><button className="btn danger press" onClick={() => step("no_siguio", "Archivada: no siguió")}>No siguió</button></>;
     if (canMove && r.state === "pre") actions = <>{canPay ? <button className="btn press" onClick={() => openSheet("pay", { id: r.id })}><Icon n="pagos" w="f" />Registrar el pago y crear la reserva</button> : <p className="sec-f" style={{ padding: "0 4px" }}>Quien cobra registra el pago y, al llegar al 100 %, la solicitud pasa a Reservas con su código.</p>}<button className="btn danger press" onClick={() => step("no_siguio", "Fechas liberadas: no siguió")}>Liberar las fechas</button></>;
-    if (r.state === "confirmada") actions = <><button className="btn press" onClick={() => step("casa", r.ficha?.signed ? `¡Bienvenidos! ${first} ya está en casa` : `${first} ya está en casa. Falta la ficha firmada: pídele que la llene en Mi reserva o pásala en papel`)}><Icon n="door" w="f" />Ya llegaron</button>{canMove && <button className="btn danger press" onClick={() => sure ? step("cancelada", "Reserva cancelada. Fechas libres") : (setSure(true), setTimeout(() => setSure(false), 3500))}>{sure ? "Toca otra vez para cancelar" : "Cancelar la reserva"}</button>}{canPay && r.total > r.paid && <button className="btn plain press" onClick={() => openSheet("pay", { id: r.id })}><Icon n="pagos" w="f" />Registrar pago del saldo · {money(r.total - r.paid)}</button>}</>;
-    if (r.state === "casa") actions = <button className="btn press" onClick={() => step("finalizada", "Cuenta cerrada. Se crearon las tareas de salida")}><Icon n="out" />Cerrar la cuenta y despedir</button>;
+    if (r.state === "confirmada") { const debe = r.total > r.paid ? r.total - r.paid : 0;
+      const llegaron = () => step("casa", r.ficha?.signed ? `¡Bienvenidos! ${first} ya está en casa` : `${first} ya está en casa. Falta la ficha firmada: pídele que la llene en Mi reserva o pásala en papel`);
+      const cancelar = canMove && <button className="btn danger press" onClick={() => sure ? step("cancelada", "Reserva cancelada. Fechas libres") : (setSure(true), setTimeout(() => setSure(false), 3500))}>{sure ? "Toca otra vez para cancelar" : "Cancelar la reserva"}</button>;
+      // 0037: si todavía debe, lo primero es cobrar el saldo; «Ya llegaron» queda abajo y pide confirmar.
+      actions = debe > 0 ? <>
+        {canPay && <button className="btn press" onClick={() => openSheet("pay", { id: r.id })}><Icon n="pagos" w="f" />Registrar el pago del saldo · {money(debe)}</button>}
+        <a className="btn plain press" href={`${wa}?text=${encodeURIComponent(recordatorioSaldo(r, first))}`} target="_blank" rel="noreferrer"><Icon n="bell" w="f" />Recordar el saldo por WhatsApp</a>
+        <button className="btn plain press" onClick={() => llegar ? llegaron() : (setLlegar(true), setTimeout(() => setLlegar(false), 4000))}><Icon n="door" w="f" />{llegar ? `Todavía debe ${money(debe)}. Toca otra vez si llegaron igual` : "Ya llegaron"}</button>
+        {cancelar}</>
+        : <><button className="btn press" onClick={llegaron}><Icon n="door" w="f" />Ya llegaron</button>{cancelar}</>; }
+    if (r.state === "casa") actions = <><button className="btn press" onClick={() => step("finalizada", "Cuenta cerrada. Se crearon las tareas de salida")}><Icon n="out" />Cerrar la cuenta y despedir</button>
+      {canMove && <button className="btn plain press" onClick={() => step("confirmada", "Listo: la reserva vuelve a Confirmada")}>Deshacer «Ya llegaron»</button>}</>;
     if (canMove && r.state === "finalizada") actions = <a className="btn plain press" href={`${wa}?text=${encodeURIComponent(despedida(r, first))}`} target="_blank" rel="noreferrer"><Icon n="heart" w="f" />Enviar las gracias por WhatsApp</a>;
   }
   return <>
@@ -380,9 +396,9 @@ export function ResSheet({ id }) {
     {role === "direccion" && BORRABLE.includes(r.state) && !(r.paid > 0) && <section className="sec"><div className="sec-h">Solo Dirección</div>
       <button className="btn danger press" onClick={() => borrar ? act(a => a.borrarSolicitud(r.id), "Solicitud borrada").then(e => e ? setErr(e) : closeSheet()) : (setBorrar(true), setTimeout(() => setBorrar(false), 4000))}><Icon n="close" />{borrar ? "Toca otra vez para borrarla" : "Borrar: era una prueba o está repetida"}</button>
       <p className="sec-f">Para una persona real que no siguió, mejor archívala: así queda en el historial si vuelve a escribir.</p></section>}
-    {role === "direccion" && r.state === "cancelada" && <section className="sec"><div className="sec-h">Solo Dirección</div>
+    {role === "direccion" && ["cancelada","confirmada","casa","pre"].includes(r.state) && <section className="sec"><div className="sec-h">Solo Dirección</div>
       <button className="btn danger press" onClick={() => borrar ? act(a => a.borrarPrueba(r.id), "Prueba borrada con sus pagos").then(e => e ? setErr(e) : closeSheet()) : (setBorrar(true), setTimeout(() => setBorrar(false), 4000))}><Icon n="close" />{borrar ? "Toca otra vez para borrarla" : "Borrar: era una prueba"}</button>
-      <p className="sec-f">{r.paid > 0 ? `Se borran también sus pagos (${money(r.paid)}) y dejan de contar en Ingresos. ` : ""}Solo para pruebas: si un huésped real canceló, no la borres, porque lo que pagó no se devuelve y debe seguir contando.</p></section>}
+      <p className="sec-f">{r.paid > 0 ? `Se borran también sus pagos (${money(r.paid)}) y dejan de contar en Ingresos. ` : ""}Solo para pruebas: una reserva real se cancela, no se borra. Si un huésped real canceló, lo que pagó no se devuelve y debe seguir contando.</p></section>}
   </>;
 }
 
