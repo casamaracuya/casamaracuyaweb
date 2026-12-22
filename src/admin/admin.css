@@ -713,3 +713,10 @@ button.row:active,a.row:active{background:var(--fill)}
 .bs-chips .chip.on{background:var(--accent-bg);border-color:var(--accent-ink)}
 .saldo-ico{font-size:11.5px;font-weight:800;background:var(--s-saldo);color:var(--alga)}
 .saldo-ico.vence{box-shadow:inset 0 -3px 0 var(--s-vence)}
+/* 0036: lectura automática del comprobante */
+.lectura{margin:8px 4px 0;font-size:13px;line-height:1.45;color:var(--ink2);padding:8px 12px;border-radius:10px;background:var(--fill)}
+.lectura.leyendo{animation:pulso 1.2s ease-in-out infinite}
+.lectura.ok{background:var(--good-bg);color:var(--ink)}
+.lectura.ok.baja,.lectura.no{background:var(--s-pre-bg);color:var(--ink)}
+@keyframes pulso{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.lectura.leyendo{animation:none}}
