@@ -717,14 +717,28 @@ button.row:active,a.row:active{background:var(--fill)}
 .lectura{margin:8px 4px 0;font-size:13px;line-height:1.45;color:var(--ink2);padding:8px 12px;border-radius:10px;background:var(--fill)}
 .lectura.leyendo{animation:pulso 1.2s ease-in-out infinite}
 .lectura.ok{background:var(--good-bg);color:var(--ink)}
-.lectura.ok.baja,.lectura.no{background:var(--s-pre-bg);color:var(--ink)}
+.lectura.ok.baja,.lectura.no,.lectura.moneda{background:var(--s-pre-bg);color:var(--ink)}
 @keyframes pulso{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.lectura.leyendo{animation:none}}
-/* Formularios más holgados en el computador: hoja más alta, y Nueva reserva / Registrar pago a dos columnas */
-@media (min-width:900px){ .sheet{top:3vh;max-height:94vh} }
-.form-2col{display:block}
-@media (min-width:1100px){
-  .sheet.wide2{--w:min(calc(100vw - 268px - 48px), 1080px);width:var(--w);left:calc(268px + (100vw - 268px) / 2);margin-left:calc(var(--w) / -2)}
-  .sheet.wide2 .form-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+/* Formularios un poco más anchos y más altos en el computador (una sola columna) */
+@media (min-width:900px){
+  .sheet{top:3vh;max-height:94vh;--sw:min(780px, calc(100vw - 268px - 32px));width:var(--sw);margin-left:calc(var(--sw) / -2)}
 }
 .cot-lock .row{min-height:48px}
+/* Avisos más acordes con el panel: fondo arena suave, borde fino, ícono en círculo y texto tranquilo */
+.quote{border-width:1px;border-color:var(--line2);background:var(--paper);padding:14px 16px 14px 16px;gap:6px}
+.quote .q-h b{letter-spacing:.02em;font-size:15px}
+.quote .q-h > .ico,.quote .q-h > svg{flex:none}
+.quote.ok{background:rgba(119,139,99,.09);border-color:rgba(119,139,99,.35)}
+.quote.ok .q-ok{color:var(--verde-tabla)}
+.quote.warn{background:#F7F0DF;border-color:#E7D7B0;color:var(--alga)}
+.quote.warn .q-h svg,.quote.warn .q-h .i{width:28px;height:28px;padding:6px;border-radius:50%;background:#EFE1BC;color:#8A6A1F}
+.quote.warn ul{padding-left:18px;color:var(--alga)}
+.quote.warn ul li::marker{color:#B08A35}
+.quote.warn .q-l{font-size:11px;letter-spacing:.14em;color:var(--ink2);margin-top:4px}
+.quote.warn textarea{border:1px solid #E7D7B0}
+.quote.warn .q-f{color:#7A6A45}
+.quote.info{background:rgba(196,165,108,.10);border-color:rgba(196,165,108,.4)}
+.verif{margin-top:8px}
+.pay-check{color:#8A6A1F!important;font-weight:600}
+.ico.ico-warn{background:#EFE1BC;color:#8A6A1F}
