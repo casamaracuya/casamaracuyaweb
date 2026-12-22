@@ -73,7 +73,7 @@ insert into pagos (reserva_id, monto, metodo, tipo, comprobante_path) select can
 select pg_temp.probar('Recepción no puede borrar una prueba', 'recepcion', 'select count(*) from (select borrar_prueba((select can from ids))) x', 'error');
 select pg_temp.probar('Administración tampoco', 'admin', 'select count(*) from (select borrar_prueba((select can from ids))) x', 'error');
 select pg_temp.probar('Sin sesión tampoco', 'anon', 'select count(*) from (select borrar_prueba((select can from ids))) x', 'error');
-select pg_temp.probar('No se borra una reserva confirmada', 'direccion', 'select count(*) from (select borrar_prueba((select conf from ids))) x', 'error');
+select pg_temp.probar('Recepción no borra una reserva confirmada', 'recepcion', 'select count(*) from (select borrar_prueba((select conf from ids))) x', 'error');
 select pg_temp.probar('…y su pago sigue', 'direccion', $q$select count(*) from pagos where reserva_id = (select conf from ids)$q$, 'hay');
 select pg_temp.probar('Antes de borrar, el pago de la prueba suma', 'direccion', $q$select count(*) from pagos where reserva_id = (select can from ids)$q$, 'hay');
 select pg_temp.probar('Dirección borra la prueba cancelada y recibe el comprobante', 'direccion', $q$select count(*) from unnest(borrar_prueba((select can from ids))) x where x = 'prueba0033/recibo.jpg'$q$, 'hay');

@@ -98,8 +98,17 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
   useEffect(() => { const f = e => { if (e.key === "Escape") closeSheet(); }; document.addEventListener("keydown", f); return () => document.removeEventListener("keydown", f); });
 
   const toast = useCallback(m => { if (!m) return; setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(""), 2600); }, []);
-  const openSheet = (type, props = {}) => { if (!sheetOpen) lastFocus.current = document.activeElement; setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
-  const closeSheet = () => { setSheetOpen(false); setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
+  // Una hoja abierta desde otra recuerda de dónde vino: arriba sale «Volver». Si al terminar se vuelve
+  // a abrir la hoja anterior (por ejemplo la reserva después de registrar un pago), se regresa en vez de apilar.
+  const pila = useRef([]);
+  const igual = (a, b) => a && b && a.type === b.type && (a.props?.id || null) === (b.props?.id || null);
+  const openSheet = (type, props = {}) => {
+    if (!sheetOpen) { lastFocus.current = document.activeElement; pila.current = []; }
+    else if (sheet) { const top = pila.current[pila.current.length - 1];
+      if (igual(top, { type, props })) pila.current = pila.current.slice(0, -1); else if (!igual(sheet, { type, props })) pila.current = [...pila.current, { type: sheet.type, props: sheet.props }]; }
+    setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
+  const volver = () => { const top = pila.current[pila.current.length - 1]; if (!top) return; pila.current = pila.current.slice(0, -1); setSheet({ ...top, k: Date.now() }); };
+  const closeSheet = () => { setSheetOpen(false); pila.current = []; setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
 
   // Ejecuta una acción de datos, recarga y avisa. Devuelve el mensaje de error (o nada).
   const bound = useMemo(() => new Proxy({}, { get: (_t, k) => (...args) => api[k](S, ...args) }), [S]);
@@ -157,7 +166,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
       <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={closeSheet} />
       <section className={`sheet ${sheetOpen ? "open" : ""} ${sheet?.type === "budget" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div className="grabber" aria-hidden="true" />
-        <div className="sheet-bar"><div className="l"><button onClick={closeSheet}>Cerrar</button></div><h2 id="sheetTitle">{sheetDef ? (typeof sheetDef[0] === "function" ? sheetDef[0](sheet.props || {}, S) : sheetDef[0]) : ""}</h2><div className="r" /></div>
+        <div className="sheet-bar"><div className="l">{pila.current.length > 0 ? <button onClick={volver} className="volver"><Icon n="chevL" c="s" />Volver</button> : <button onClick={closeSheet}>Cerrar</button>}</div><h2 id="sheetTitle">{sheetDef ? (typeof sheetDef[0] === "function" ? sheetDef[0](sheet.props || {}, S) : sheetDef[0]) : ""}</h2><div className="r">{pila.current.length > 0 && <button onClick={closeSheet}>Cerrar</button>}</div></div>
         <div className="sheet-body">{sheetDef && (() => { const C = sheetDef[1]; return <C key={sheet.k} {...sheet.props} />; })()}</div>
       </section>
       <div className={`toast ${toastMsg ? "show" : ""}`} role="status" aria-live="polite"><Icon n="check" w="b" /><span>{toastMsg}</span></div>
