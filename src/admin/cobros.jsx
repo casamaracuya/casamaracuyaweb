@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, ocupadas, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
-import { findGuest } from "../lib/api.js";
+import { findGuest, leerFotoComprobante } from "../lib/api.js";
 import RangoFechas from "../lib/RangoFechas.jsx";
 import Telefono from "../lib/Telefono.jsx";
 
@@ -102,10 +102,29 @@ function usePay(tot, before, opens, llegada) {
   // este pago y cada una de las otras abre su propio pago, con el mismo método, para escribir su monto y referencia.
   const conFoto = f => ({ file: f, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : "" });
   const pick = (k, e) => { const fs = [...(e.target.files || [])]; e.target.value = ""; if (!fs.length) return;
+    const nuevos = fs.map((f, j) => ({ k: j === 0 ? k : Math.random().toString(36).slice(2), f }));
     setItems(xs => { const i = xs.findIndex(x => x.k === k); if (i < 0) return xs;
-      const base = xs[i], extra = fs.slice(1, 1 + Math.max(0, 20 - xs.length)).map(f => ({ ...nuevo(), method: base.method, ...conFoto(f) }));
-      return [...xs.slice(0, i), { ...base, ...conFoto(fs[0]) }, ...extra, ...xs.slice(i + 1)]; }); };
+      const base = xs[i], extra = nuevos.slice(1, 1 + Math.max(0, 20 - xs.length)).map(({ k: kk, f }) => ({ ...nuevo(), k: kk, method: base.method, ...conFoto(f) }));
+      return [...xs.slice(0, i), { ...base, ...conFoto(fs[0]) }, ...extra, ...xs.slice(i + 1)]; });
+    nuevos.forEach(({ k: kk, f }) => leer(kk, f)); };
+  // 0036: lectura automática. Llena solo los campos vacíos y deja todo a la vista para que se revise.
+  const leer = async (k, f) => {
+    if (!/^image\//.test(f.type)) return;
+    upd(k, { lectura: { estado: "leyendo" } });
+    const d = await leerFotoComprobante(f);
+    if (d?.error) return upd(k, { lectura: { estado: d.error === "sin_saldo" || d.error === "sin_llave" || d.error === "llave_invalida" ? "apagada" : "error", texto: d.mensaje } });
+    if (!d.es_comprobante) return upd(k, { lectura: { estado: "no", texto: d.nota || "No parece un comprobante de pago" } });
+    const met = { "Zelle": "Zelle", "Binance (USDT)": "Binance (USDT)", "Pago móvil": "Pago móvil", "Transferencia Bs": "Pago móvil" }[d.metodo]
+      || (d.moneda === "Bs" ? "Pago móvil" : null);
+    setItems(xs => xs.map(x => { if (x.k !== k) return x;
+      const patch = { lectura: { estado: "ok", seguridad: d.seguridad, texto: d.nota || "", leido: d } };
+      if (met && !x.amt && !x.ref) patch.method = met;
+      if (d.monto > 0 && !x.amt) patch.amt = String(d.monto).replace(".", ",");
+      if (d.referencia && !x.ref) patch.ref = String(d.referencia).trim();
+      return { ...x, ...patch }; }));
+  };
   const check = () => {
+    if (items.some(it => it.lectura?.estado === "leyendo")) return "Espera un momento: todavía se está leyendo un comprobante.";
     if (!(tot > 0)) return "Escribe el total de la estadía.";
     const refs = new Set();
     for (let i = 0; i < items.length; i++) { const it = items[i], c = calc(it), pre = items.length > 1 ? `Pago ${i + 1}: ` : "";
@@ -154,7 +173,14 @@ function usePay(tot, before, opens, llegada) {
             {it.preview ? <img src={it.preview} alt={`Comprobante del pago ${i + 1}`} /> : <span className="ico"><Icon n={it.file ? "check" : "camera"} c="s" /></span>}
             <span className="grow"><span className="t">{it.file ? (it.preview ? "Cambiar la foto" : it.file.name) : c.cash ? "Foto del recibo firmado" : "Subir foto o PDF del comprobante"}</span>
               <span className="st">{c.cash ? "El cliente firma el recibo de caja y le tomas una foto" : it.file ? "Captura de la transferencia, pago móvil, Zelle o Binance" : "Puedes elegir varias fotos a la vez: cada una queda como un pago"}</span></span>
-            <input type="file" id={`payProof${sx}`} accept="image/*,application/pdf" multiple className="sr" onChange={e => pick(it.k, e)} /></label></section>
+            <input type="file" id={`payProof${sx}`} accept="image/*,application/pdf" multiple className="sr" onChange={e => pick(it.k, e)} /></label>
+          {it.lectura && <p className={`lectura ${it.lectura.estado}${it.lectura.seguridad === "baja" ? " baja" : ""}`} aria-live="polite">
+            {it.lectura.estado === "leyendo" ? "Leyendo el comprobante…"
+              : it.lectura.estado === "ok" ? <>Leído{it.lectura.leido?.metodo && it.lectura.leido.metodo !== "No se ve" ? ` · ${it.lectura.leido.metodo}` : ""}{it.lectura.leido?.monto ? ` · ${it.lectura.leido.moneda === "Bs" ? "Bs." : "$"} ${Number(it.lectura.leido.monto).toLocaleString("es-VE")}` : ""}{it.lectura.leido?.referencia ? ` · Ref. ${it.lectura.leido.referencia}` : ""}. {it.lectura.seguridad === "baja" ? "No se veía muy claro: revisa bien el monto y la referencia." : "Revisa que esté bien antes de guardar."}{it.lectura.texto ? ` ${it.lectura.texto}` : ""}</>
+              : it.lectura.estado === "no" ? `${it.lectura.texto}. Si sí es el comprobante, escribe el monto y la referencia a mano.`
+              : it.lectura.estado === "apagada" ? "La lectura automática no está disponible ahora: escribe el monto y la referencia a mano."
+              : "No se pudo leer automáticamente: escribe el monto y la referencia a mano."}</p>}
+        </section>
       </div>; })}
     {items.length < 20 && <button type="button" className="btn plain press add-pay" onClick={() => setItems(xs => [...xs, nuevo()])}><Icon n="plus" w="b" />Agregar otro pago</button>}
   </>;
