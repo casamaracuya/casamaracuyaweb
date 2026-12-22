@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
-import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
+import { TODAY, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, rateKeyIn, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
 import { T as WEB } from "../site/i18n.js";
 import { NORMAS } from "../site/normas-data.js";
@@ -11,6 +11,7 @@ import { WHATSAPP, EMAIL } from "../lib/contacto.js";
 const WA_TXT = `+${WHATSAPP.slice(0, 2)} ${WHATSAPP.slice(2, 5)} ${WHATSAPP.slice(5, 8)} ${WHATSAPP.slice(8)}`;
 import { METODOS } from "./util.js";
 import RangoFechas from "../lib/RangoFechas.jsx";
+import { CotizarBs } from "./bs.jsx";
 import { NOTAS_CORTAS, NORMAS_URL, cotizacionUrl, qrDataUri } from "../lib/cotizacion.js";
 
 // Hojas imprimibles del panel: el menú de Cocina y el presupuesto de Dirección.
@@ -232,7 +233,7 @@ export function budgetSpec(b, corta = false) {
     // Cómo reservar
     { key: "rh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo <em>reservar</em></h2><span className="rule" /></div> },
     ...[`Confírmanos tus fechas por WhatsApp: te las apartamos por 24 horas mientras haces el pago.`,
-      `Te enviamos los datos de pago por WhatsApp. Abona el 70 % por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante.`,
+      `Te enviamos los datos de pago por WhatsApp. Abona el 70 % por ${METODOS.map(m => ({ "Efectivo USD": "en efectivo en dólares", "Efectivo Bs": "en efectivo en bolívares", "Pago móvil": "pago móvil" })[m] || m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante.`,
       "Te llega por correo tu código de reserva y el acceso a «Mi reserva», donde llenas la ficha de registro y firmas las normas desde el celular."]
       .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div>
         <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div>
@@ -283,7 +284,7 @@ export function budgetSpec(b, corta = false) {
 // Tarifa sugerida para una noche (vista Tarifas): el precio base weekend o midweek del plan,
 // más la persona adicional por cada huésped después del 6.º. Sin precio base, no sugiere nada.
 const rateFor = (S, night, plan, personas = 0) => {
-  const k = rateKey(plan, night), base = toNum(S.rates[k]); if (base == null) return null;
+  const k = rateKeyIn(S.rates, plan, night), base = toNum(S.rates[k]); if (base == null) return null;
   return base + Math.max(0, personas - BASE_GUESTS) * (toNum(S.rates[`${k}-extra`]) || 0);
 };
 // Total con las tarifas de hoy para unas fechas (cambiar fechas, 0034). null si falta alguna tarifa.
@@ -301,7 +302,7 @@ export function buildBudget(f, S) {
   const val = (p, k) => { const o = f.precios[`${p}|${k}`]; return o !== undefined ? toNum(o) : sug(p, k); };
   const rows = keys.map(k => { const d = fechas && parse(k); return { key: k,
     label: fechas ? `${cap(DIAL[d.getDay()])} ${d.getDate()} de ${MESL[d.getMonth()]}` : `Noche ${k}`,
-    sub: fechas ? (season(k) === "alta" ? "Temporada alta · precio weekend" : rateKind(k) === "finde" ? "Weekend" : "Midweek") : "",
+    sub: fechas ? (season(k) === "alta" ? "Temporada alta" : rateKind(k) === "finde" ? "Weekend" : "Midweek") : "",
     vals: Object.fromEntries(paquetes.map(p => [p, val(p, k)])), sug: Object.fromEntries(paquetes.map(p => [p, sug(p, k)])) }; });
   const totals = Object.fromEntries(paquetes.map(p => [p, rows.reduce((s, r) => s + (r.vals[p] || 0), 0)]));
   const A = fechas && parse(f.in), B = fechas && parse(f.out);
@@ -316,7 +317,7 @@ export function buildBudget(f, S) {
   const moneda = paquetes.length > 1 ? `Tarifas por noche${grupo || " de cada paquete"}, en dólares estadounidenses.` : `Tarifa por noche de la Experiencia ${PLAN[paquetes[0]].short}${grupo}, en dólares estadounidenses.`;
   const auto = [
     ...(fechas ? [] : [`Estadía de ${noches} con check-in a las 3:00 pm y check-out a las 11:00 am.`]),
-    ...(fechas && keys.some(k => season(k) === "alta") ? [`Temporada alta: estadía mínima de ${MIN_ALTA} noches, todas a precio weekend.`] : []),
+    ...(fechas && keys.some(k => season(k) === "alta") ? [`Temporada alta: estadía mínima de ${MIN_ALTA} noches.`] : []),
   ];
   const notas = f.notas == null ? auto : f.notas.split("\n").map(s => s.trim()).filter(Boolean);
   // Cómo se arma el precio de cada paquete. Si las noches salen de Tarifas, se explica con la tarifa base
@@ -326,10 +327,10 @@ export function buildBudget(f, S) {
     if (fechas && rows.every(r => r.vals[p] != null && r.vals[p] === r.sug[p])) {
       const g = {}; rows.forEach(r => { (g[rateKind(r.key)] = g[rateKind(r.key)] || []).push(r); });
       const lines = [];
-      ["finde", "semana"].filter(kd => g[kd]).forEach(kd => { const k = rateKey(p, g[kd][0].key), c = g[kd].length;
-        const base = toNum(S.rates[k]), ex = toNum(S.rates[`${k}-extra`]) || 0, lb = kd === "finde" ? "tarifa de fin de semana" : "tarifa entre semana";
+      ["alta", "finde", "semana"].filter(kd => g[kd]).forEach(kd => { const k = rateKeyIn(S.rates, p, g[kd][0].key), c = g[kd].length;
+        const base = toNum(S.rates[k]), ex = toNum(S.rates[`${k}-extra`]) || 0;
         const m = f.personas > BASE_GUESTS && ex ? f.personas - BASE_GUESTS : 0, noche = base + m * ex;
-        lines.push([`${nn(c)} ${lb === "tarifa de fin de semana" ? "fin de semana" : "entre semana"} × $ ${fmtN(noche)}`, noche * c, m ? `casa $ ${fmtN(base)} + ${m} ${m === 1 ? "adicional" : "adicionales"} × $ ${fmtN(ex)}` : `casa hasta ${BASE_GUESTS} personas`]); });
+        lines.push([`${nn(c)} ${{ alta: "temporada alta", finde: "fin de semana", semana: "entre semana" }[kd]} × $ ${fmtN(noche)}`, noche * c, m ? `casa $ ${fmtN(base)} + ${m} ${m === 1 ? "adicional" : "adicionales"} × $ ${fmtN(ex)}` : `casa hasta ${BASE_GUESTS} personas`]); });
       return [p, lines];
     }
     const g = new Map(); rows.forEach(r => { const v = r.vals[p]; if (v != null) g.set(v, (g.get(v) || 0) + 1); });
@@ -351,6 +352,7 @@ export function BudgetSheet({ res }) {
   const nav = useNavigate();
   const verTarifas = (ROLES[role]?.tabs || []).concat(ROLES[role]?.more || []).includes("tarifas");
   const [abrir, setAbrir] = useState("");
+  const [verBs, setVerBs] = useState(false);
   // Abre una cotización guardada para modificarla: al descargar sale otra con código nuevo («basada en…»).
   const abrirCot = v => { const c = cotCorto(v); setAbrir(c); if (c.length < 4) return;
     const q = (S.quotes || []).find(x => x.code === normCot(c)); if (!q) return toast(`No encuentro la cotización ${normCot(c)}`);
@@ -456,8 +458,11 @@ export function BudgetSheet({ res }) {
     </section>
     <div className="btns">
       <button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button>
+      <button type="button" className="btn plain press" onClick={() => setVerBs(v => !v)} aria-expanded={verBs}>{verBs ? "Ocultar bolívares" : "Ver en bolívares"}</button>
       <button type="button" className="btn plain press" onClick={() => { setF(blank()); toast("Presupuesto en blanco"); }}>Empezar uno nuevo</button>
     </div>
+    {verBs && <CotizarBs montos={b.paquetes.flatMap(p => { const t = b.totals[p] || 0, ab = Math.round(t * 0.7), nm = b.paquetes.length > 1 ? ` ${PLAN[p].short}` : "";
+      return t > 0 ? [[`Total${nm}`, t], [`70 %${nm}`, ab], [`Resto${nm}`, t - ab]] : []; })} />}
     </div>
     <div className="doc-prev">
     <section className="sec"><div className="sec-h">Así queda</div>

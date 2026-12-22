@@ -1,3 +1,4 @@
+import { CotizarBs } from "./bs.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
@@ -220,6 +221,14 @@ export function Solicitudes() {
 }
 
 /* ---------- CALENDARIO ---------- */
+// 0035: cómo va el pago de una reserva confirmada. Pagada 100 %, con saldo (y cuánto pagó) o con el saldo vencido
+// (pasó la fecha límite: 7 días antes de la llegada).
+export function pagoDe(r) {
+  if (r.state !== "confirmada" || !(r.total > 0)) return { cls: "", tag: "" };
+  const pct = Math.min(100, Math.floor((r.paid || 0) / r.total * 100));
+  if (pct >= 100) return { cls: "pagada", tag: "100 %", pct };
+  return { cls: TODAY > addDays(r.in, -7) ? "vence" : "saldo", tag: `${pct} %`, pct };
+}
 export function Calendario() {
   const { S, openSheet, toast, canMove } = useMC();
   const [[y, mo], setM] = useState([T0.getFullYear(), T0.getMonth()]);
@@ -241,11 +250,14 @@ export function Calendario() {
         {["lun","mar","mié","jue","vie","sáb","dom"].map(x => <div key={x} className="cal-dow">{x}</div>)}
         {cells.map((d, i) => { const s = isoOf(d); const r = active.find(x => x.in <= s && s < x.out); const b = S.blocks.find(x => x.from <= s && s < x.to);
           let band = null;
-          if (r) { const st = s === r.in || i % 7 === 0; band = <span className={`bnd st-${r.state} ${s === r.in ? "start" : ""} ${addDays(s, 1) === r.out ? "end" : ""}`} style={{ background: `var(--s-${r.state})` }}>{st ? (G(r.g).name || "").split(" ")[0] : " "}</span>; }
+          if (r) { const st = s === r.in || i % 7 === 0, pg = pagoDe(r);
+            band = <span className={`bnd st-${r.state} ${pg.cls} ${s === r.in ? "start" : ""} ${addDays(s, 1) === r.out ? "end" : ""}`} style={pg.cls ? undefined : { background: `var(--s-${r.state})` }}>
+              {st ? <>{(G(r.g).name || "").split(" ")[0]}{pg.tag && <em>{pg.tag}</em>}</> : " "}</span>; }
           else if (b) band = <span className={`bnd block ${s === b.from ? "start" : ""} ${addDays(s, 1) === b.to ? "end" : ""}`}>{s === b.from || i % 7 === 0 ? "Bloqueo" : " "}</span>;
           return <button key={s} className={`cday ${d.getMonth() !== mo ? "out" : ""} ${s === TODAY ? "today" : ""}`} onClick={() => tap(s)} aria-label={`${d.getDate()} de ${MESL[d.getMonth()]}${r ? `, ${G(r.g).name}, ${STATE[r.state]}` : b ? ", bloqueado" : ", libre"}`}><span className="dn">{d.getDate()}</span>{band}</button>; })}
       </div>
-      <div className="legend">{["pre","confirmada","casa","finalizada"].map(s => <span key={s}><i className="dot" style={{ background: `var(--s-${s})` }} />{STATE[s]}</span>)}<span><i className="dot" style={{ background: "repeating-linear-gradient(135deg,var(--ink3) 0 2px,transparent 2px 4px)" }} />Bloqueada</span></div>
+      <div className="legend"><span><i className="dot pagada" />Pagada 100 %</span><span><i className="dot saldo" />Con saldo (muestra lo pagado)</span><span><i className="dot vence" />Saldo vencido</span>
+        {["pre","casa","finalizada"].map(s => <span key={s}><i className="dot" style={{ background: `var(--s-${s})` }} />{STATE[s]}</span>)}<span><i className="dot" style={{ background: "repeating-linear-gradient(135deg,var(--ink3) 0 2px,transparent 2px 4px)" }} />Bloqueada</span></div>
     </div>
     {piden > 0 && canMove && <Link className="cal-piden press" to="/admin/solicitudes"><Icon n="chat" c="s" /><span className="grow">{piden === 1 ? "1 persona pidió" : `${piden} personas pidieron`} fechas en {MESL[mo]} y todavía no {piden === 1 ? "paga" : "pagan"}</span><span className="lk">Ver solicitudes</span></Link>}
     <section className="sec"><div className="sec-h">En {MESL[mo]}</div><div className="group res">{inMonth.length ? inMonth.map(r => <ResRow key={r.id} r={r} />) : <Empty icon="calendario">Este mes todavía está libre.</Empty>}</div></section>
@@ -392,13 +404,14 @@ export function Tarifas() {
   const y0 = parse(TODAY).getFullYear(), hy = HIGH[y0 + 1] && !HIGH[y0] ? y0 + 1 : y0;
   return <>
     <Head title="Tarifas" lead={role === "direccion" ? "Precio por noche de la casa completa. Se guarda solo al escribir y el presupuesto lo usa." : "Precio por noche de la casa completa. Solo Dirección las cambia; el presupuesto las usa."} />
+    <CotizarBs />
     {["esencial","plena"].map(p => <section key={p} className="sec"><div className="sec-h">{PLAN[p].name}</div><div className="group form">{Object.entries(RATE_KIND).flatMap(([k, l]) => [
       <div key={k} className="row"><label className="k" htmlFor={`rate-${p}-${k}`}>{l}<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Precio base, hasta {BASE_GUESTS} personas</small></label><span style={{ color: "var(--ink3)" }}>$</span><RateInput k={`${p}-${k}`} /></div>,
       <div key={`${k}-x`} className="row"><label className="k" htmlFor={`rate-${p}-${k}-extra`} style={{ paddingLeft: 14 }}>Persona adicional<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Desde la {BASE_GUESTS + 1}.ª, hasta 12</small></label><span style={{ color: "var(--ink3)" }}>+$</span><RateInput k={`${p}-${k}-extra`} /></div>])}</div></section>)}
-    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta el midweek no aplica: todas las noches van a precio weekend, con un mínimo de {MIN_ALTA} noches. Hasta 2 bebés menores de 3 años no cuentan como huésped.</p>
+    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta todas las noches van a su precio de temporada alta (si está vacío, a precio weekend), con un mínimo de {MIN_ALTA} noches. Hasta 2 bebés menores de 3 años no cuentan como huésped.</p>
     <section className="sec"><div className="sec-h">Temporada alta {hy}</div><div className="group">
       {highRanges(hy).map(([a, b, name], i) => <div key={a} className="row"><span className="grow"><span className="t">{name || ["Carnaval", "Semana Santa", "Vacaciones escolares"][i] || "Temporada alta"}</span><span className="st">{frange(a, b)}{HIGH[hy] ? "" : " · fecha calculada"}</span></span></div>)}
-    </div><p className="sec-f">Cada noche de estas fechas va a precio weekend. Para cambiarlas o cargar otro año, se editan en el código del panel (HIGH en util.js).</p></section>
+    </div><p className="sec-f">Cada noche de estas fechas va a precio de temporada alta. Para cambiarlas o cargar otro año, se editan en el código del panel (HIGH en util.js).</p></section>
     <section className="sec"><div className="sec-h">Promociones</div><div className="group">{S.promos.length ? S.promos.map(p =>
       <div key={p.id} className="row"><span className="grow"><span className="t" style={{ whiteSpace: "normal", fontWeight: 600 }}>{p.name}</span></span><Switch id={`promo-${p.id}`} checked={p.on} label={p.name} onChange={v => act(a => a.setPromo(p.id, v), v ? "Promoción activa en la web" : "Promoción pausada")} /></div>) : <Empty icon="tarifas">Todavía no hay promociones.</Empty>}
       <form className="row" onSubmit={e => { e.preventDefault(); if (promo.trim()) { act(a => a.addPromo(promo.trim()), "Promoción creada. Actívala cuando quieras"); setPromo(""); } }}><span className="ico"><Icon n="plus" c="s" /></span><label htmlFor="promoIn" className="sr">Nueva promoción</label><input id="promoIn" className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Nueva promoción. Ej.: entre semana, 10% menos" value={promo} onChange={e => setPromo(e.target.value)} autoComplete="off" /></form></div>
@@ -413,16 +426,21 @@ export function Pagos() {
   const ym = isoOf(T0).slice(0, 7), y = String(T0.getFullYear());
   const sum = f => S.payments.filter(f).reduce((s, p) => s + p.amount, 0);
   const pre = S.reservas.filter(r => r.state === "pre").sort((a, b) => a.in < b.in ? -1 : 1);
+  const saldos = S.reservas.filter(r => ["confirmada","casa"].includes(r.state) && r.total > 0 && r.paid < r.total).sort((a, b) => a.in < b.in ? -1 : 1);
   const canc = new Set(S.reservas.filter(r => r.state === "cancelada").map(r => r.id));
   const deCanc = sum(p => p.date.startsWith(ym) && canc.has(p.res)), devMes = -sum(p => p.date.startsWith(ym) && p.refund);
   const byMonth = {}; S.payments.slice().sort((a, b) => a.date < b.date ? 1 : -1).forEach(p => { (byMonth[p.date.slice(0, 7)] ||= []).push(p); });
   return <>
-    <Head title="Ingresos" lead="Lo que entra por las reservas. La reserva se confirma cuando lo pagado llega al 100 % de su cotización.">
+    <Head title="Ingresos" lead="Lo que entra por las reservas. La reserva se confirma con el abono (lo normal es el 70 %) y el resto se cobra hasta 7 días antes de la llegada.">
       <div className="stats"><div className="stat"><b>{money(sum(p => p.date.startsWith(ym)))}</b><span>en {MESL[T0.getMonth()]}</span></div><div className="stat"><b>{money(sum(p => p.date.startsWith(y)))}</b><span>en {y}</span></div><div className="stat"><b>{S.payments.filter(p => p.date.startsWith(ym) && !p.refund).length}</b><span>pagos este mes</span></div></div>
       {(deCanc > 0 || devMes > 0) && <p className="sec-f">{deCanc > 0 ? `De lo cobrado en ${MESL[T0.getMonth()]}, ${money(deCanc)} es de reservas canceladas (no reembolsable).` : ""}{devMes > 0 ? ` Ya se descontaron ${money(devMes)} devueltos.` : ""}</p>}</Head>
     <section className="sec"><div className="group"><L className="row press" to="reportes"><span className="ico"><Icon n="reportes" c="s" w="f" /></span><span className="grow"><span className="t">Ver los gráficos del año</span><span className="st">Ingresos por mes, temporadas y qué noches se llenan</span></span><Icon n="chev" c="s chev" /></L></div></section>
     {(S.approvals || []).some(a => a.state === "pendiente") && <section className="sec"><div className="sec-h">Cobros por aprobar</div><div className="group">{S.approvals.filter(a => a.state === "pendiente").map(a => { const r = S.reservas.find(x => x.id === a.res);
       return <button key={a.id} className="row press" onClick={() => openSheet("aprob", { id: a.id })}><span className="ico" style={{ background: "var(--s-pre-bg)" }}><Icon n="alert" c="s" w="f" /></span><span className="grow"><span className="t">{r ? G(r.g).name : "Reserva"} · {money(a.pay.monto || (a.pay.monto_original && a.pay.tasa ? a.pay.monto_original / a.pay.tasa : 0))}</span><span className="st">{a.detail}</span></span><Icon n="chev" c="s chev" /></button>; })}</div></section>}
+    {saldos.length > 0 && <section className="sec"><div className="sec-h">Saldos pendientes · {money(saldos.reduce((t, r) => t + (r.total - r.paid), 0))}</div><div className="group">{saldos.map(r => { const v = addDays(r.in, -7), pg = pagoDe(r);
+      return <button key={r.id} className="row press" onClick={() => openSheet("res", { id: r.id })}><span className={`ico saldo-ico ${pg.cls}`}>{pg.pct}%</span>
+        <span className="grow"><span className="t">{G(r.g).name} · falta {money(r.total - r.paid)}</span><span className="st">{TODAY > v ? `Venció el ${fdate(v)}` : `Vence el ${fdate(v)}`} · llega el {fdate(r.in)}</span></span><Icon n="chev" c="s chev" /></button>; })}</div>
+      <p className="sec-f">El saldo vence 7 días antes de la llegada. Recepción recibe la tarea de cobrarlo 10 días antes.</p></section>}
     {pre.length > 0 && <section className="sec"><div className="sec-h">Esperan el pago</div><div className="group">{pre.map(r =>
       <div key={r.id} className="row"><span className="grow"><span className="t">{G(r.g).name}</span><span className="st">{frange(r.in, r.out)}{r.hold ? ` · vence en ${left(r.hold)}` : ""}</span></span><button className="btn small press" onClick={() => openSheet("pay", { id: r.id })}>Registrar</button></div>)}</div></section>}
     {Object.keys(byMonth).length ? Object.entries(byMonth).map(([m, ps]) => { const [yy, mm] = m.split("-"); return (

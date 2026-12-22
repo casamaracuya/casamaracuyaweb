@@ -5,6 +5,7 @@ import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, ocupadas, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
 import { findGuest } from "../lib/api.js";
 import RangoFechas from "../lib/RangoFechas.jsx";
+import Telefono from "../lib/Telefono.jsx";
 
 // Código de reserva CM-XXXXXX: la llave del huésped para todo lo demás (0017).
 export function LocCard({ r, first, wa }) {
@@ -75,57 +76,89 @@ function useQuote(ctx, totIn, after) {
   return { view, q, tot, diffs, show, reason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
 }
 
-function usePay(tot, before, opens) {
-  const { me } = useMC();
-  const [amt, setAmt] = useState("");
-  const [method, setMethod] = useState(METODOS[0]);
-  const [cur, setCur] = useState("Bs");                 // solo para Transferencia
-  const [rate, setRate] = useState("");
-  const [ref, setRef] = useState("");
-  const [cashWith, setCashWith] = useState(me?.name || "");
-  const [file, setFile] = useState(null); const [preview, setPreview] = useState("");
-  const num = v => { const n = Number(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(n) ? NaN : n; };
-  const numUsd = v => Number(String(v).replace(",", "."));
-  const moneda = METODO_MONEDA[method] || cur; const bs = moneda === "Bs"; const cash = method.startsWith("Efectivo");
-  const usd = bs ? (num(amt) > 0 && numUsd(rate) > 0 ? Math.round(num(amt) / numUsd(rate) * 100) / 100 : NaN) : numUsd(amt);
-  const after = before + (usd > 0 ? usd : 0); const falta = tot > 0 ? Math.max(tot - after, 0) : NaN;
-  const confirms = opens && tot > 0 && after >= tot;
-  const pick = e => { const f = e.target.files[0]; if (!f) return; setFile(f); setPreview(f.type.startsWith("image/") ? URL.createObjectURL(f) : ""); };
+// 0035: uno o varios pagos a la vez (por ejemplo 4 transferencias), cada uno con su método, monto,
+// referencia y comprobante. La reserva se confirma con el primer abono; lo normal es el 70 %.
+const ABONO_NORMAL = 70, DIAS_SALDO = 7;
+const num = v => { const n = Number(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(n) ? NaN : n; };
+const numUsd = v => Number(String(v).replace(",", "."));
+function usePay(tot, before, opens, llegada) {
+  const { me, S } = useMC();
+  const tasaHoy = S.tasa?.eur ? String(S.tasa.eur).replace(".", ",") : "";
+  const nuevo = () => ({ k: Math.random().toString(36).slice(2), amt: "", method: METODOS[0], rate: tasaHoy, ref: "", cashWith: me?.name || "", file: null, preview: "" });
+  const [items, setItems] = useState(() => [nuevo()]);
+  useEffect(() => { if (tasaHoy) setItems(xs => xs.map(x => x.rate ? x : { ...x, rate: tasaHoy })); }, [tasaHoy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upd = (k, patch) => setItems(xs => xs.map(x => x.k === k ? { ...x, ...patch } : x));
+  const calc = it => { const moneda = METODO_MONEDA[it.method] || "USD", bs = moneda === "Bs", cash = it.method.startsWith("Efectivo");
+    const usd = bs ? (num(it.amt) > 0 && numUsd(it.rate) > 0 ? Math.round(num(it.amt) / numUsd(it.rate) * 100) / 100 : NaN) : numUsd(it.amt);
+    return { moneda, bs, cash, usd }; };
+  const sum = items.reduce((t, it) => t + (calc(it).usd > 0 ? calc(it).usd : 0), 0);
+  const after = before + sum; const falta = tot > 0 ? Math.max(tot - after, 0) : NaN;
+  const pct = tot > 0 ? Math.min(100, Math.floor(after / tot * 100)) : null;
+  const confirms = opens && sum > 0;
+  const completes = tot > 0 && after >= tot;
+  const vence = llegada ? addDays(llegada, -DIAS_SALDO) : null;
+  const dias = llegada ? diff(TODAY, llegada) : null;
+  // Se pueden elegir varias fotos a la vez (como al seleccionar fotos en el teléfono): la primera queda en
+  // este pago y cada una de las otras abre su propio pago, con el mismo método, para escribir su monto y referencia.
+  const conFoto = f => ({ file: f, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : "" });
+  const pick = (k, e) => { const fs = [...(e.target.files || [])]; e.target.value = ""; if (!fs.length) return;
+    setItems(xs => { const i = xs.findIndex(x => x.k === k); if (i < 0) return xs;
+      const base = xs[i], extra = fs.slice(1, 1 + Math.max(0, 20 - xs.length)).map(f => ({ ...nuevo(), method: base.method, ...conFoto(f) }));
+      return [...xs.slice(0, i), { ...base, ...conFoto(fs[0]) }, ...extra, ...xs.slice(i + 1)]; }); };
   const check = () => {
     if (!(tot > 0)) return "Escribe el total de la estadía.";
-    if (bs && !(num(amt) > 0)) return "Escribe el monto en bolívares.";
-    if (bs && !(numUsd(rate) > 0)) return "Escribe la tasa del día (Bs. por cada dólar).";
-    if (!(usd > 0)) return "Escribe el monto que recibiste.";
-    if (!cash && ref.trim().length < 4) return "Escribe la referencia del pago.";
-    if (cash && cashWith.trim().length < 2) return "Anota quién tiene el dinero en efectivo.";
-    if (!file) return cash ? "Sube la foto del recibo firmado por el cliente." : "Sube el comprobante del pago.";
+    const refs = new Set();
+    for (let i = 0; i < items.length; i++) { const it = items[i], c = calc(it), pre = items.length > 1 ? `Pago ${i + 1}: ` : "";
+      if (c.bs && !(num(it.amt) > 0)) return pre + "escribe el monto en bolívares.";
+      if (c.bs && !(numUsd(it.rate) > 0)) return pre + "escribe la tasa BCV del euro.";
+      if (!(c.usd > 0)) return pre + "escribe el monto que recibiste.";
+      if (!c.cash && it.ref.trim().length < 4) return pre + "escribe la referencia del pago.";
+      if (!c.cash) { const key = it.method + "|" + it.ref.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); if (refs.has(key)) return pre + "esa referencia está repetida en otro pago."; refs.add(key); }
+      if (c.cash && it.cashWith.trim().length < 2) return pre + "anota quién tiene el dinero en efectivo.";
+      if (!it.file) return pre + (c.cash ? "sube la foto del recibo firmado por el cliente." : "sube el comprobante del pago.");
+    }
     return "";
   };
-  const payload = path => ({ monto: bs ? null : usd, metodo: method, moneda, monto_original: bs ? num(amt) : null, tasa: bs ? numUsd(rate) : null,
-    referencia: cash ? "" : ref.trim(), comprobante: path, efectivo_lo_tiene: cash ? cashWith.trim() : "", total: tot });
-  const summary = <div className="pay-sum" aria-live="polite">
-    <div><span>Total</span><b>{tot > 0 ? money(tot) : "—"}</b></div>
-    <div><span>Pagado</span><b>{money(after)}</b></div>
-    <div className={falta > 0 ? "due" : "ok"}><span>{falta > 0 ? "Falta" : "Completo"}</span><b>{falta > 0 ? money(falta) : tot > 0 ? "100 %" : "—"}</b></div>
-  </div>;
-  const fields = <>
-    <section className="sec"><div className="sec-h">Cómo pagó</div><Chips value={method} onChange={setMethod} label="Método de pago" options={METODOS.map(m => [m, m])} />
-      {method === "Transferencia" && <div style={{ marginTop: 10 }}><Seg value={cur} onChange={setCur} label="Moneda" options={[["Bs", "En bolívares"], ["USD", "En dólares"]]} /></div>}</section>
-    <section className="sec"><div className="group">
-      <div className="row"><label className="k" htmlFor="payAmt">{bs ? "Monto en Bs." : "Monto recibido"}</label><span className="pre">{bs ? "Bs." : "$"}</span><input id="payAmt" style={anchoMonto(amt)} className="field-in money" inputMode="decimal" placeholder="0" value={amt} onChange={e => setAmt(e.target.value)} /></div>
-      {bs && <div className="row"><label className="k" htmlFor="payRate">Tasa del día</label><span className="pre">Bs./$</span><input id="payRate" style={anchoMonto(rate)} className="field-in money" inputMode="decimal" placeholder="0" value={rate} onChange={e => setRate(e.target.value)} /></div>}
-      {bs && <div className="row"><span className="k">Equivale a</span><span className="val">{usd > 0 ? money(usd) : "—"}</span></div>}
-      {!cash && <div className="row"><label className="k" htmlFor="payRef">Referencia</label><input id="payRef" className="field-in" value={ref} onChange={e => setRef(e.target.value)} autoComplete="off" placeholder={method === "Binance (USDT)" ? "ID de la orden" : "Número de referencia"} /></div>}
-      {cash && <div className="row"><label className="k" htmlFor="payCash">Quién tiene el dinero</label><input id="payCash" className="field-in" value={cashWith} onChange={e => setCashWith(e.target.value)} autoComplete="off" /></div>}
-    </div></section>
-    <section className="sec"><div className="sec-h">{cash ? "Recibo firmado por el cliente" : "Comprobante"}</div>
-      <label className="proof press" htmlFor="payProof">
-        {preview ? <img src={preview} alt="Comprobante adjunto" /> : <span className="ico"><Icon n={file ? "check" : "camera"} c="s" /></span>}
-        <span className="grow"><span className="t">{file ? (preview ? "Cambiar la foto" : file.name) : cash ? "Foto del recibo firmado" : "Subir foto o PDF del comprobante"}</span>
-          <span className="st">{cash ? "El cliente firma el recibo de caja y le tomas una foto" : "Captura de la transferencia, pago móvil, Zelle o Binance"}</span></span>
-        <input type="file" id="payProof" accept="image/*,application/pdf" className="sr" onChange={pick} /></label></section>
+  const payloads = paths => items.map((it, i) => { const c = calc(it);
+    return { monto: c.bs ? null : c.usd, metodo: it.method, moneda: c.moneda, monto_original: c.bs ? num(it.amt) : null, tasa: c.bs ? numUsd(it.rate) : null,
+      referencia: c.cash ? "" : it.ref.trim(), comprobante: paths[i], efectivo_lo_tiene: c.cash ? it.cashWith.trim() : "" }; });
+  const files = items.map(it => it.file);
+  const avisos = [];
+  if (opens && sum > 0 && pct != null && pct < ABONO_NORMAL) avisos.push(`El abono es del ${pct} %. Lo normal para reservar es el ${ABONO_NORMAL} %: puedes seguir igual.`);
+  if (sum > 0 && falta > 0 && dias != null && dias < DIAS_SALDO) avisos.push(`Faltan ${Math.max(dias, 0)} días para la llegada: lo normal es cobrar el 100 % de una vez. El saldo se cobra antes de entrar a la casa.`);
+  const summary = <>
+    <div className="pay-sum four" aria-live="polite">
+      <div><span>Total</span><b>{tot > 0 ? money(tot) : "—"}</b></div>
+      <div><span>Pagado</span><b>{money(after)}</b></div>
+      <div className={pct == null ? "" : pct >= 100 ? "ok" : pct >= ABONO_NORMAL ? "mid" : "due"}><span>Pagando</span><b>{pct == null ? "—" : `${pct} %`}</b></div>
+      <div className={falta > 0 ? "due" : "ok"}><span>{falta > 0 ? "Falta" : "Completo"}</span><b>{falta > 0 ? money(falta) : tot > 0 ? "100 %" : "—"}</b></div>
+    </div>
+    {falta > 0 && sum > 0 && vence && <p className="sec-f pay-vence">El saldo de {money(falta)} vence el {fdate(vence)}, una semana antes de la llegada. Recepción recibe el recordatorio 10 días antes.</p>}
+    {avisos.length > 0 && <div className="quote warn"><div className="q-h"><Icon n="alert" c="s" w="f" /><b>Ojo</b></div>{avisos.map(a => <span key={a} className="q-f" style={{ color: "var(--ink)" }}>{a}</span>)}</div>}
   </>;
-  return { summary, fields, check, payload, file, confirms, falta, after };
+  const fields = <>
+    {items.map((it, i) => { const c = calc(it), sx = i ? `-${i}` : "";
+      return <div key={it.k} className="pay-item">
+        <section className="sec"><div className="sec-h pay-h"><span>{items.length > 1 ? `Pago ${i + 1} · cómo pagó` : "Cómo pagó"}</span>
+          {items.length > 1 && <button type="button" className="link-btn" onClick={() => setItems(xs => xs.filter(x => x.k !== it.k))}>Quitar</button>}</div>
+          <Chips value={it.method} onChange={v => upd(it.k, { method: v })} label={`Método del pago ${i + 1}`} options={METODOS.map(m => [m, m])} /></section>
+        <section className="sec"><div className="group">
+          <div className="row"><label className="k" htmlFor={`payAmt${sx}`}>{c.bs ? "Monto en Bs." : "Monto recibido"}</label><span className="pre">{c.bs ? "Bs." : "$"}</span><input id={`payAmt${sx}`} style={anchoMonto(it.amt)} className="field-in money" inputMode="decimal" placeholder="0" value={it.amt} onChange={e => upd(it.k, { amt: e.target.value })} /></div>
+          {c.bs && <div className="row"><label className="k" htmlFor={`payRate${sx}`}>Tasa BCV del euro{S.tasa?.fecha ? <small className="k-sub">del {fdate(S.tasa.fecha)}</small> : null}</label><span className="pre">Bs./€</span><input id={`payRate${sx}`} style={anchoMonto(it.rate)} className="field-in money" inputMode="decimal" placeholder="0" value={it.rate} onChange={e => upd(it.k, { rate: e.target.value })} /></div>}
+          {c.bs && <div className="row"><span className="k">Equivale a</span><span className="val">{c.usd > 0 ? money(c.usd) : "—"}</span></div>}
+          {!c.cash && <div className="row"><label className="k" htmlFor={`payRef${sx}`}>Referencia</label><input id={`payRef${sx}`} className="field-in" value={it.ref} onChange={e => upd(it.k, { ref: e.target.value })} autoComplete="off" placeholder={it.method === "Binance (USDT)" ? "ID de la orden" : "Número de referencia"} /></div>}
+          {c.cash && <div className="row"><label className="k" htmlFor={`payCash${sx}`}>Quién tiene el dinero</label><input id={`payCash${sx}`} className="field-in" value={it.cashWith} onChange={e => upd(it.k, { cashWith: e.target.value })} autoComplete="off" /></div>}
+        </div></section>
+        <section className="sec"><div className="sec-h">{c.cash ? "Recibo firmado por el cliente" : "Comprobante"}</div>
+          <label className="proof press" htmlFor={`payProof${sx}`}>
+            {it.preview ? <img src={it.preview} alt={`Comprobante del pago ${i + 1}`} /> : <span className="ico"><Icon n={it.file ? "check" : "camera"} c="s" /></span>}
+            <span className="grow"><span className="t">{it.file ? (it.preview ? "Cambiar la foto" : it.file.name) : c.cash ? "Foto del recibo firmado" : "Subir foto o PDF del comprobante"}</span>
+              <span className="st">{c.cash ? "El cliente firma el recibo de caja y le tomas una foto" : it.file ? "Captura de la transferencia, pago móvil, Zelle o Binance" : "Puedes elegir varias fotos a la vez: cada una queda como un pago"}</span></span>
+            <input type="file" id={`payProof${sx}`} accept="image/*,application/pdf" multiple className="sr" onChange={e => pick(it.k, e)} /></label></section>
+      </div>; })}
+    {items.length < 20 && <button type="button" className="btn plain press add-pay" onClick={() => setItems(xs => [...xs, nuevo()])}><Icon n="plus" w="b" />Agregar otro pago</button>}
+  </>;
+  return { summary, fields, check, payloads, files, confirms, completes, falta, after, pct, count: items.length };
 }
 
 // Después de confirmar: el comprobante sale solo por correo y se avisa el código.
@@ -238,7 +271,7 @@ export function PaySheet({ id }) {
   const [afterAmt, setAfterAmt] = useState(r.paid || 0);
   const Q = useQuote({ plan: r.plan, in: r.in, out: r.out, people: r.people, quoteId: r.quoteId }, totIn, afterAmt);
   const tot = Q.tot;
-  const P = usePay(tot, r.paid || 0, ["nueva","conversacion","pre"].includes(r.state));
+  const P = usePay(tot, r.paid || 0, ["nueva","conversacion","pre"].includes(r.state), r.in);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
   const submit = async e => {
@@ -246,11 +279,13 @@ export function PaySheet({ id }) {
     const bad = P.check(); if (bad) return setErr(bad);
     if (pend && Q.reason.trim().length < 5) return setErr("El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
     setBusy(true); let res = null;
-    const er = await act(async a => { const path = await a.subirComprobante(r.id, P.file);
-      res = await a.registrarPago(r.id, { ...P.payload(path), total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: concept.trim() }); }, null);
+    let pend = 0;
+    const er = await act(async a => { const paths = []; for (const f of P.files) paths.push(await a.subirComprobante(r.id, f));
+      for (const pg of P.payloads(paths)) { res = await a.registrarPago(r.id, { ...pg, total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: concept.trim() }); if (res?.pendiente) pend++; } }, null);
     if (er) { setBusy(false); return setErr(er); }
-    if (res?.pendiente) toast("Enviado a Administración. El pago queda en espera de aprobación");
-    else if (res?.confirmada) await afterConfirm(act, toast, r.id, res); else toast(`Pago registrado. Faltan ${money(res?.falta)} para confirmar`);
+    if (pend) toast(pend > 1 ? `${pend} pagos enviados a Administración: quedan en espera de aprobación` : "Enviado a Administración. El pago queda en espera de aprobación");
+    else if (res?.confirmada) await afterConfirm(act, toast, r.id, res);
+    else { await act(a => a.enviarComprobante(r.id), null, { quiet: true }); toast(res?.falta > 0 ? `Pago registrado. Falta ${money(res.falta)}` : "Pago registrado: la reserva quedó pagada completa"); }
     setBusy(false); openSheet("res", { id: r.id });
   };
   return <form className="form" onSubmit={submit}>
@@ -259,9 +294,9 @@ export function PaySheet({ id }) {
     <section className="sec"><div className="sec-h">Para el comprobante del huésped</div><div className="group">
       <div className="row"><label className="k" htmlFor="payTot">Total de la estadía</label><span className="pre">$</span><input id="payTot" style={anchoMonto(Q.locked ? String(tot) : total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : total} disabled={Q.locked} onChange={e => setTotal(e.target.value)} /></div>
       <div className="row"><label className="k" htmlFor="payCon">Concepto</label><input id="payCon" className="field-in" value={concept} onChange={e => setConcept(e.target.value)} autoComplete="off" /></div>
-    </div><p className="sec-f">{P.confirms ? "Con este pago se completa el 100 %: la reserva se confirma, recibe su código y el huésped recibe el comprobante por correo." : "La reserva se confirma cuando lo pagado llega al 100 % del total."}</p></section>
+    </div><p className="sec-f">{P.confirms ? "Con este abono la reserva se confirma, recibe su código y el huésped recibe el comprobante con lo pagado y lo que falta." : "Cada pago se suma al comprobante del huésped."}</p></section>
     <Err msg={err} />
-    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? "Registrar el pago y crear la reserva" : "Registrar el pago"}</button></div>
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
   </form>;
 }
 
@@ -287,7 +322,7 @@ export function PaidSheet({ date }) {
   const [afterAmt, setAfterAmt] = useState(0);
   const Q = useQuote({ plan: f.plan, in: f.in, out: f.out, people: f.people, quoteId: null }, totIn, afterAmt);
   const tot = Q.tot;
-  const P = usePay(tot, 0, true);
+  const P = usePay(tot, 0, true, f.in);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
   // Al poner el código de una cotización se llena lo que ella ya sabe: nombre, fechas, personas, bebés y el plan (si trae uno solo).
@@ -301,30 +336,29 @@ export function PaidSheet({ date }) {
     e.preventDefault(); setErr("");
     if (!f.name.trim() && !kg) return setErr("Escribe el nombre del cliente.");
     if (f.phone.replace(/\D/g, "").length < 7) return setErr("Escribe el WhatsApp del cliente.");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setErr("Escribe el correo del cliente: ahí le llega su código y su comprobante.");
+    if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setErr("Revisa el correo: no parece válido. Si no lo tienes, déjalo vacío.");
     if (!n) return setErr("Revisa las fechas: la salida tiene que ser después de la llegada.");
     const bad = P.check(); if (bad) return setErr(bad);
-    if (!P.confirms) return setErr(`Una reserva pagada necesita el 100 %. Faltan ${money(P.falta)}.`);
     if (pend && Q.reason.trim().length < 5) return setErr("El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
     setBusy(true); const id = crypto.randomUUID(); let res = null;
-    const er = await act(async a => { const path = await a.subirComprobante(id, P.file);
+    const er = await act(async a => { const paths = []; for (const fl of P.files) paths.push(await a.subirComprobante(id, fl));
       res = await a.crearReservaPagada(id, { nombre: f.name.trim() || kg.name, telefono: f.phone, email: f.email.trim(), idioma: f.lang, plan: f.plan, personas: f.people, mascota: f.pet,
-        llegada: f.in, salida: f.out, canal: f.channel, notas: f.notes, ...P.payload(path), total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: `${n} ${n === 1 ? "noche" : "noches"} · ${PLAN[f.plan].name} · ${f.people} personas` }); }, null);
+        llegada: f.in, salida: f.out, canal: f.channel, notas: f.notes, pagos: P.payloads(paths), total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: `${n} ${n === 1 ? "noche" : "noches"} · ${PLAN[f.plan].name} · ${f.people} personas` }); }, null);
     if (er) { setBusy(false); return setErr(er); }
     // Los bebés que no pagan (0022). Si la base aún no tiene la 0022, no se anotan pero la reserva queda igual.
     if (f.babies > 0) await act(a => a.fijarBebes(id, f.babies), null, { quiet: true });
-    if (res?.pendiente) toast("Reserva anotada. El pago queda en espera de que Administración lo apruebe");
+    if (res?.pendientes > 0 && !res?.confirmada) toast("Reserva anotada. El pago queda en espera de que Administración lo apruebe");
     else await afterConfirm(act, toast, id, res);
     setBusy(false); openSheet("res", { id });
   };
   return <form className="form" onSubmit={submit}>
-    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y pagó el 100 %. Al guardar, la reserva queda confirmada con su código CM- y el cliente recibe el correo. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
+    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
     {Q.view}
     <p className="sec-f">¿Tiene cotización? Escribe el código y se llenan solos el nombre, las fechas, las personas y el total.</p>
     <section className="sec"><div className="sec-h">Cliente</div><div className="group">
       <div className="row"><label className="k" htmlFor="rpName">Nombre</label><input id="rpName" className="field-in" placeholder="Nombre y apellido" value={f.name} onChange={e => set("name", e.target.value)} autoComplete="off" /></div>
-      <div className="row"><label className="k" htmlFor="rpPhone">WhatsApp</label><input id="rpPhone" className="field-in" placeholder="+58 …" inputMode="tel" value={f.phone} onChange={e => set("phone", e.target.value)} autoComplete="off" /></div>
-      <div className="row"><label className="k" htmlFor="rpMail">Correo</label><input id="rpMail" type="email" className="field-in" placeholder="Para su código y comprobante" value={f.email} onChange={e => set("email", e.target.value)} autoComplete="off" /></div>
+      <div className="row"><label className="k" htmlFor="rpPhone">WhatsApp</label><Telefono id="rpPhone" value={f.phone} onChange={v => set("phone", v)} /></div>
+      <div className="row"><label className="k" htmlFor="rpMail">Correo <small className="k-sub">opcional</small></label><input id="rpMail" type="email" className="field-in" placeholder="Si lo tiene, le llega el comprobante" value={f.email} onChange={e => set("email", e.target.value)} autoComplete="off" /></div>
     </div>{kg && <div className="note"><Icon n="heart" c="s" w="f" /><span>Es <b>{kg.name}</b>{kg.visits ? `, que ya vino ${kg.visits === 1 ? "1 vez" : `${kg.visits} veces`}` : ", que ya está en Huéspedes"}. La reserva se guarda en su ficha.</span></div>}</section>
     {match.length > 0 && <div className="quote ok" style={{ marginTop: 10 }}><div className="q-h"><Icon n="chat" c="s" w="f" /><b>Esta persona ya tiene {match.length === 1 ? "una solicitud" : `${match.length} solicitudes`}</b></div>
       {match.map(r => <div key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -342,7 +376,7 @@ export function PaidSheet({ date }) {
     {P.summary}{P.fields}
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
     <Err msg={err} />
-    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : "Confirmar la reserva pagada"}</button></div>
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : P.completes ? "Confirmar la reserva pagada" : "Confirmar la reserva con el abono"}</button></div>
   </form>;
 }
 

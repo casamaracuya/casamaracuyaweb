@@ -664,3 +664,52 @@ button.row:active,a.row:active{background:var(--fill)}
 .row.rf-row{display:block;padding:10px 12px}
 .row.rf-row .rf{--rf-tinta:var(--ink);--rf-acento:var(--accent-ink);--rf-fondo:var(--paper);--rf-linea:var(--line2);--rf-suave:var(--accent-bg)}
 .row.rf-row .rf-panel{box-shadow:none}
+/* 0035: el calendario muestra cómo va el pago */
+:root{--s-saldo:#EADCBD; --s-vence:#B4583F}
+.cday .bnd em{font-style:normal;font-weight:700;margin-left:5px;opacity:.8}
+.cday .bnd.pagada{background:var(--arena)}
+.cday .bnd.saldo{background:var(--s-saldo)}
+.cday .bnd.vence{background:var(--s-saldo);box-shadow:inset 0 -3px 0 var(--s-vence)}
+.cday .bnd.vence em{color:var(--s-vence);opacity:1}
+.legend .dot.pagada{background:var(--arena)}
+.legend .dot.saldo{background:var(--s-saldo)}
+.legend .dot.vence{background:var(--s-saldo);box-shadow:inset 0 -3px 0 var(--s-vence)}
+.pay-sum.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pay-sum .mid b{color:var(--ink)}
+.pay-vence{margin-top:6px}
+.pay-item + .pay-item{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line2)}
+.pay-h{display:flex;justify-content:space-between;align-items:center}
+.link-btn{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:var(--ink2);text-transform:none;letter-spacing:0;padding:4px 2px}
+.add-pay{margin-top:8px}
+.k-sub{display:block;font-weight:500;font-size:11.5px;color:var(--ink3)}
+.tel-in{display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end}
+.tel-in select{font:inherit;font-weight:700;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);padding:6px 4px}
+.tel-in .field-in{min-width:0;flex:1}
+/* 0035: el calendario muestra cómo va el pago */
+:root{--s-saldo:#EADCBD; --s-vence:#B4583F}
+.cday .bnd em{font-style:normal;font-weight:700;margin-left:5px;opacity:.8}
+.cday .bnd.pagada{background:var(--arena)}
+.cday .bnd.saldo{background:var(--s-saldo)}
+.cday .bnd.vence{background:var(--s-saldo);box-shadow:inset 0 -3px 0 var(--s-vence)}
+.cday .bnd.vence em{color:var(--s-vence);opacity:1}
+.legend .dot.pagada{background:var(--arena)}
+.legend .dot.saldo{background:var(--s-saldo)}
+.legend .dot.vence{background:var(--s-saldo);box-shadow:inset 0 -3px 0 var(--s-vence)}
+.pay-sum.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pay-vence{margin-top:6px}
+.pay-item + .pay-item{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line2)}
+.pay-h{display:flex;justify-content:space-between;align-items:center}
+.link-btn{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:var(--ink2);text-transform:none;letter-spacing:0;padding:4px 2px}
+.add-pay{margin-top:8px}
+.k-sub{display:block;font-weight:500;font-size:11.5px;color:var(--ink3)}
+.tel-in{display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end}
+.tel-in select{font:inherit;font-weight:700;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);padding:6px 4px}
+.tel-in .field-in{min-width:0;flex:1}
+.pay-sum .mid{background:var(--s-saldo)}
+.bs-tasa{font-size:22px!important;font-weight:800}
+.bs-res{font-size:20px;font-weight:800}
+.bs-chips{flex-wrap:wrap;gap:6px}
+.bs-chips .chip{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:7px 11px;border-radius:999px;border:1px solid var(--line2)}
+.bs-chips .chip.on{background:var(--accent-bg);border-color:var(--accent-ink)}
+.saldo-ico{font-size:11.5px;font-weight:800;background:var(--s-saldo);color:var(--alga)}
+.saldo-ico.vence{box-shadow:inset 0 -3px 0 var(--s-vence)}

@@ -156,7 +156,7 @@ export const ROOM_LB = { sucia:"Sucia", limpiando:"En limpieza", lista:"Lista", 
 export const REVISA = ["direccion","calidad","operaciones"];
 // Quién y cuándo: «Zai, hace 20 min».
 export const quienCuando = (S, by, at) => at ? `${(S.team.find(p => p.id === by)?.name || "Alguien").split(" ")[0]}, ${ago(at)}` : "";
-export const METODOS = ["Zelle","Binance (USDT)","Efectivo USD"];
+export const METODOS = ["Zelle","Binance (USDT)","Efectivo USD","Pago móvil","Efectivo Bs"];
 // Moneda de cada método: los de Bs. piden monto en bolívares y tasa del día. Transferencia puede ser en cualquiera.
 export const METODO_MONEDA = { "Pago móvil": "Bs", "Efectivo Bs": "Bs", "Zelle": "USD", "Binance (USDT)": "USD", "Efectivo USD": "USD" };
 export const CANALES = ["Instagram","WhatsApp","Google","Recomendación","Web"];
@@ -223,9 +223,12 @@ export function season(s) {
 // Tarifas por noche de la casa completa: cada plan tiene precio weekend y midweek, con un precio
 // base hasta 6 personas y un monto por persona adicional (claves «plan-finde» y «plan-finde-extra»).
 // En temporada alta el midweek no aplica: todas las noches van a precio weekend.
-export const RATE_KIND = { finde: "Weekend (jueves a domingo)", semana: "Midweek (lunes a miércoles)" };
-export const rateKind = s => season(s) === "baja" ? "semana" : "finde";
+// 0035: la temporada alta tiene su propio precio. Si todavía no se cargó, se usa el de weekend.
+export const RATE_KIND = { finde: "Weekend (jueves a domingo)", semana: "Midweek (lunes a miércoles)", alta: "Temporada alta (todas las noches)" };
+export const rateKind = s => { const se = season(s); return se === "baja" ? "semana" : se === "alta" ? "alta" : "finde"; };
 export const rateKey = (plan, s) => `${plan}-${rateKind(s)}`;
+// La clave que de verdad tiene precio: la de temporada alta, o la de weekend si la alta está vacía.
+export const rateKeyIn = (rates, plan, s) => { const k = rateKey(plan, s); return rateKind(s) === "alta" && (rates[k] == null || rates[k] === "") ? `${plan}-finde` : k; };
 // Cada noche de una reserva: [fecha, reserva].
 export const nightsList = r => { const out = []; for (let s = r.in; s < r.out; s = addDays(s, 1)) out.push(s); return out; };
 export const SOLD = ["confirmada", "casa", "finalizada"];

@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TX = {
   es: { doc: "Comprobante · Casa Maracuyá", title: "Comprobante de reserva y pago", n: "N°", emitido: "Emitido", titular: "Titular", doc2: "C.I. / Pasaporte",
     llegada: "Llegada", salida: "Salida", desde: "desde las 3:00 PM", hasta: "hasta las 11:00 AM", noches: "Noches", personas: "Personas", plan: "Plan",
-    concepto: "Concepto", total: "Total de la estadía", pagado: "Pagado", saldo: "Saldo pendiente", pagos: "Pagos recibidos", fecha: "Fecha", metodo: "Método", monto: "Monto",
+    concepto: "Concepto", total: "Total de la estadía", pagado: "Pagado", saldo: "Saldo pendiente", vence: "Se paga hasta el", pagos: "Pagos recibidos", fecha: "Fecha", metodo: "Método", monto: "Monto",
     pdf: "Guardar en PDF", normas: "Normas de la casa", cargando: "Cargando tu comprobante…",
     noT: "Este comprobante no está disponible", no: "Puede que el enlace esté incompleto o que la reserva todavía no esté confirmada. Escríbenos y te lo enviamos de nuevo.",
     poli: "La tarifa no es reembolsable. Puedes cambiar la fecha avisando con al menos 15 días de anticipación a la llegada, sujeto a disponibilidad.",
@@ -20,7 +20,7 @@ const TX = {
     plans: { esencial: "Experiencia Esencial", plena: "Experiencia Plena" }, locale: "es-VE" },
   en: { doc: "Receipt · Casa Maracuyá", title: "Booking and payment receipt", n: "No.", emitido: "Issued", titular: "Main guest", doc2: "ID / Passport",
     llegada: "Check-in", salida: "Check-out", desde: "from 3:00 PM", hasta: "by 11:00 AM", noches: "Nights", personas: "Guests", plan: "Plan",
-    concepto: "Description", total: "Total for the stay", pagado: "Paid", saldo: "Balance due", pagos: "Payments received", fecha: "Date", metodo: "Method", monto: "Amount",
+    concepto: "Description", total: "Total for the stay", pagado: "Paid", saldo: "Balance due", vence: "Due by", pagos: "Payments received", fecha: "Date", metodo: "Method", monto: "Amount",
     pdf: "Save as PDF", normas: "House rules", cargando: "Loading your receipt…",
     noT: "This receipt isn't available", no: "The link may be incomplete or the booking may not be confirmed yet. Message us and we'll send it again.",
     poli: "Rates are non-refundable. Dates can be changed with at least 15 days' notice before arrival, subject to availability.",
@@ -28,6 +28,9 @@ const TX = {
     plans: { esencial: "Essential Experience", plena: "Full Experience" }, locale: "en-US" }
 };
 
+// 0035: el saldo se paga hasta 7 días antes de la llegada.
+const venceTxt = (llegada, lang) => { const d = new Date(llegada + "T12:00:00"); d.setDate(d.getDate() - 7);
+  return d.toLocaleDateString(lang === "en" ? "en-US" : "es-VE", { weekday: "long", day: "numeric", month: "long" }); };
 export default function Comprobante() {
   const token = typeof location !== "undefined" ? new URLSearchParams(location.search).get("c") || "" : "";
   const p = usePrefs(savedLang() || "es");
@@ -84,6 +87,7 @@ export default function Comprobante() {
                   <tr className="strong"><th scope="row">{t.total}</th><td>{money(d.total)}</td></tr>
                   <tr><th scope="row">{t.pagado}</th><td>{money(d.pagado)}</td></tr>
                   <tr className={`strong ${saldo > 0 ? "due" : ""}`}><th scope="row">{t.saldo}</th><td>{money(saldo)}</td></tr>
+                  {saldo > 0 && d.llegada && <tr><th scope="row">{t.vence}</th><td>{venceTxt(d.llegada, p.lang)}</td></tr>}
                 </tbody>
               </table>
 

@@ -7,7 +7,9 @@ import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
 import { BudgetSheet } from "./docs.jsx";
 import RangoFechas from "../lib/RangoFechas.jsx";
+import Telefono from "../lib/Telefono.jsx";
 import { FechasSheet, DevolucionSheet } from "./fechas.jsx";
+import { BsSheet } from "./bs.jsx";
 
 
 // Resumen de una reserva para mandar al equipo por WhatsApp.
@@ -391,17 +393,24 @@ function ReceiptSec({ r, g }) {
   if (!canMoney || !["confirmada","casa","finalizada"].includes(r.state) || !r.receiptToken) return null;
   const saldo = Math.max(0, r.total - r.paid); const first = (g.name || "").split(" ")[0];
   const phone = (g.phone || "").replace(/\D/g, "");
+  // 0035: con abono, el mensaje dice cuánto queda y hasta cuándo (7 días antes de la llegada).
+  const vence = addDays(r.in, -7), fv = d => new Date(d + "T12:00:00").toLocaleDateString(r.lang === "en" ? "en-US" : "es-VE", { weekday: "long", day: "numeric", month: "long" });
+  const pct = r.total > 0 ? Math.min(100, Math.floor(r.paid / r.total * 100)) : 100;
   const msg = r.lang === "en"
-    ? `Hello ${first}! Your stay at Casa Maracuyá is confirmed (${r.code}). Here is your booking and payment receipt: ${receiptUrl(r)}`
-    : `¡Hola ${first}! Tu reserva en Casa Maracuyá está confirmada (${r.code}). Aquí tienes tu comprobante de reserva y pago: ${receiptUrl(r)}`;
+    ? `Hello ${first}! Your stay at Casa Maracuyá is confirmed (${r.code}). We received ${money(r.paid)}${saldo > 0 ? `; the remaining ${money(saldo)} is due by ${fv(vence)}` : ", paid in full"}. Here is your receipt: ${receiptUrl(r)}`
+    : `¡Hola ${first}! Tu reserva en Casa Maracuyá está confirmada (${r.code}). Recibimos ${money(r.paid)}${saldo > 0 ? `; el resto, ${money(saldo)}, lo puedes pagar hasta el ${fv(vence)}` : ", pagado completo"}. Aquí tienes tu comprobante: ${receiptUrl(r)}`;
+  const recordar = r.lang === "en"
+    ? `Hi ${first}! A friendly reminder from Casa Maracuyá 🌊 Your stay is coming up on ${fv(r.in)}. The remaining balance of ${money(saldo)} is due by ${fv(vence)}. Your receipt: ${receiptUrl(r)}`
+    : `¡Hola ${first}! Te escribimos de Casa Maracuyá 🌊 Ya se acerca tu estadía del ${fv(r.in)}. Te recordamos que el saldo de ${money(saldo)} se paga hasta el ${fv(vence)}. Tu comprobante: ${receiptUrl(r)}`;
   const mail = () => act(async a => { const res = await a.enviarComprobante(r.id);
     toast(res?.sinCorreo ? "No tiene correo anotado. Agrégalo en su ficha o envíalo por WhatsApp" : `Comprobante y acceso a Mi reserva enviados a ${res.to}`); }, null);
   return <section className="sec"><div className="sec-h">Comprobante</div>
-    <div className="group kv"><KV k="Total" v={money(r.total)} /><KV k="Pagado" v={money(r.paid)} /><KV k="Saldo" v={money(saldo)} />
+    <div className="group kv"><KV k="Total" v={money(r.total)} /><KV k="Pagado" v={`${money(r.paid)} · ${pct} %`} /><KV k="Saldo" v={saldo > 0 ? `${money(saldo)} · vence el ${fdate(vence)}` : money(0)} />
       {r.concept && <KV k="Concepto" v={r.concept} />}</div>
     <div className="group" style={{ marginTop: 10 }}>
       <a className="row press" href={receiptUrl(r)} target="_blank" rel="noreferrer"><span className="ico"><Icon n="receipt" c="s" /></span><span className="grow"><span className="t">Ver el comprobante</span><span className="st">El mismo que recibe el huésped; desde ahí se guarda en PDF</span></span><Icon n="chev" c="s chev" /></a>
       <a className="row press" href={`https://wa.me/${phone.length > 6 ? phone : ""}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"><span className="ico" style={{ background: "var(--good-bg)", color: "var(--good)" }}><Icon n="chat" c="s" w="f" /></span><span className="grow"><span className="t">Enviar por WhatsApp</span><span className="st">Se abre con el mensaje y el enlace listos</span></span><Icon n="chev" c="s chev" /></a>
+      {saldo > 0 && <a className="row press" href={`https://wa.me/${phone.length > 6 ? phone : ""}?text=${encodeURIComponent(recordar)}`} target="_blank" rel="noreferrer"><span className="ico" style={{ background: "var(--s-pre-bg)", color: "var(--s-pre-ink)" }}><Icon n="bell" c="s" w="f" /></span><span className="grow"><span className="t">Recordar el saldo por WhatsApp</span><span className="st">{money(saldo)} hasta el {fdate(vence)}</span></span><Icon n="chev" c="s chev" /></a>}
       <button className="row press" onClick={mail}><span className="ico"><Icon n="copy" c="s" /></span><span className="grow"><span className="t">{r.receiptSent ? "Reenviar por correo" : "Enviar por correo"}</span>
         <span className="st">{r.receiptSent ? `Enviado a ${r.receiptTo} ${ago(r.receiptSent)}` : g.email ? `A ${g.email}` : "No tiene correo anotado en su ficha"}</span></span></button>
       <button className="row press" onClick={() => openSheet("total", { id: r.id })}><span className="ico"><Icon n="pagos" c="s" /></span><span className="grow"><span className="t">Cambiar el total o el concepto</span></span><Icon n="chev" c="s chev" /></button>
@@ -542,7 +551,7 @@ export function NewGuestSheet() {
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Para empezar la ficha de alguien antes de que reserve.</p>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="ngName">Nombre</label><input id="ngName" className="field-in" placeholder="Nombre del huésped" value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></div>
-      <div className="row"><label className="k" htmlFor="ngPhone">WhatsApp</label><input id="ngPhone" className="field-in" placeholder="+58 …" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="off" /></div>
+      <div className="row"><label className="k" htmlFor="ngPhone">WhatsApp</label><Telefono id="ngPhone" value={phone} onChange={setPhone} /></div>
     </div>{kg && <div className="note"><Icon n="heart" c="s" w="f" /><span>Ese número ya es de <b>{kg.name}</b>. Toca el botón para abrir su ficha.</span></div>}</section>
     <Err msg={err} /><div className="btns"><button className="btn press" type="submit">{kg ? `Abrir la ficha de ${kg.name.split(" ")[0]}` : "Crear la ficha"}</button></div>
   </form>;
@@ -568,7 +577,7 @@ export function NewResSheet({ date }) {
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Para anotar a alguien que escribió por WhatsApp o Instagram. Queda en Solicitudes hasta que pague.</p>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="nrName">Nombre</label><input id="nrName" className="field-in" placeholder="Nombre del huésped" value={f.name} onChange={e => set("name", e.target.value)} autoComplete="off" /></div>
-      <div className="row"><label className="k" htmlFor="nrPhone">WhatsApp</label><input id="nrPhone" className="field-in" placeholder="+58 …" inputMode="tel" value={f.phone} onChange={e => set("phone", e.target.value)} autoComplete="off" /></div>
+      <div className="row"><label className="k" htmlFor="nrPhone">WhatsApp</label><Telefono id="nrPhone" value={f.phone} onChange={v => set("phone", v)} /></div>
     </div>{kg && <div className="note"><Icon n="heart" c="s" w="f" /><span>Es <b>{kg.name}</b>{kg.visits ? `, que ya vino ${kg.visits === 1 ? "1 vez" : `${kg.visits} veces`}` : ", que ya está en Huéspedes"}. La solicitud se guarda en su ficha{(kg.allergies || []).length ? `. Alergias: ${kg.allergies.join(", ")}` : ""}.</span></div>}</section>
     <section className="sec"><div className="sec-h">Plan</div><Seg value={f.plan} onChange={v => set("plan", v)} label="Plan" options={[["esencial", "Esencial"], ["plena", "Plena"]]} /></section>
     <section className="sec"><div className="group">
@@ -777,5 +786,5 @@ export const SHEETS = {
   res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
   newTask: ["Nueva tarea", NewTaskSheet], block: ["Bloquear fechas", BlockSheet], task: ["Tarea", TaskSheet], newGuest: ["Nuevo huésped", NewGuestSheet],
   role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet],
-  fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet]
+  fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet]
 };
