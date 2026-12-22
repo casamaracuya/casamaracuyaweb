@@ -176,6 +176,22 @@ function Horizon() {
 const hoja = (p, total) => total > 1 ? ` · Hoja ${p + 1} de ${total}` : "";
 // Cotización corta (la de todos los días): una hoja con el precio, las 4 notas que pidió Dirección
 // y un QR a la cotización completa en la web. La detallada (4 hojas) sigue disponible.
+// Pago: el 70 % para reservar va debajo del total de cada paquete, en sus mismas columnas, y luego la nota
+// de cómo se paga el resto (7 días antes de la llegada).
+const ABONO = 0.7, DIAS_SALDO = 7;
+function Reserva70({ b, cols }) {
+  return <div className="dz-tr dz-70" style={cols}><span className="dz-eyebrow">Para reservar · 70 %</span>
+    {b.paquetes.map(p => { const ab = Math.round((b.totals[p] || 0) * ABONO);
+      return <span key={p} className="n"><b>$ {fmtN(ab)}</b></span>; })}</div>;
+}
+function NotaPago({ b }) {
+  const lim = b.llegada ? new Date(addDays(b.llegada, -DIAS_SALDO) + "T12:00:00").toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: "long" }) : null;
+  return <div className="dz-nota-pago">
+        <div className="pasos"><div><span className="num">1</span><p><b>Asegura tus fechas con el 70 %.</b> Las fechas se apartan con tu abono y te llega el comprobante.</p></div>
+      <div><span className="num">2</span><p><b>El 30 % restante{lim ? <>, hasta el {lim}</> : ", hasta una semana antes de llegar"}.</b> Te lo recordamos por WhatsApp.</p></div></div>
+    <p>Si te resulta más cómodo, también puedes pagar el total desde el principio.</p>
+  </div>;
+}
 export function budgetSpec(b, corta = false) {
   const both = b.paquetes.length > 1; const p0 = b.paquetes[0];
   const cols = { gridTemplateColumns: `minmax(0,1fr) repeat(${b.paquetes.length},150px)` };
@@ -185,39 +201,45 @@ export function budgetSpec(b, corta = false) {
   const last = b.rows.length - 1;
   const blocks = [
     ...(corta ? [] : [{ key: "foto", gap: 36, el: <div className="dz-photo"><img src="/fotos/piscina-casa.webp" alt="Casa Maracuyá frente al mar" /></div> }]),
-    { key: "who", gap: corta ? 40 : 20, el: <section className="dz-who">
+    { key: "who", gap: corta ? 38 : 20, el: <section className="dz-who">
       <div><div className="dz-eyebrow">Preparado para</div><div className="name">{b.nombre || "—"}</div></div>
       <div className="dz-boxes">{b.boxes.map(x => <div key={x.k}><div className="dz-eyebrow">{x.k}</div><b>{x.v}</b>{x.s && <small>{x.s}</small>}</div>)}</div>
     </section> },
-    { key: "sec", gap: 22, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
+    { key: "sec", gap: corta ? 16 : 22, keep: true, el: <div className="dz-sec"><h2>{both ? <>Paquetes <em>disponibles</em></> : <>Experiencia <em>{PLAN[p0].short}</em></>}</h2><span className="rule" /><span className="aside">{b.aside}</span></div> },
     { key: "th", gap: 16, keep: true, el: thead },
     ...b.rows.map((r, i) => ({ key: `r${i}`, cont: "th", keep: i === last, el: <div className={`dz-tr ${i === last ? "last" : ""}`} style={cols}><span>{r.label}</span>
       {b.paquetes.map(p => r.vals[p] == null ? <span key={p} className="n sin-precio">—</span> : <span key={p} className="n">$ {fmtN(r.vals[p])}</span>)}</div> })),
     { key: "tot", el: <div className="dz-total"><span className="dz-eyebrow">Total · {b.noches} {b.noches === 1 ? "noche" : "noches"}</span>
       <div className="nums">{b.paquetes.map(p => <span key={p}><b>{fmtN(b.totals[p])}</b><small>USD</small></span>)}</div></div> },
+    { key: "r70", gap: 0, keep: true, el: <Reserva70 b={b} cols={cols} /> },
+    { key: "ph2", gap: corta ? 14 : 22, keep: true, el: <div className="dz-sec"><h2>Tu reserva en <em>dos pasos</em></h2><span className="rule" /></div> },
+    { key: "pago", gap: 10, el: <NotaPago b={b} /> },
     ...(corta ? [
-      { key: "kh", gap: 12, keep: true, el: <div className="dz-sec"><h2>Antes de <em>reservar</em></h2><span className="rule" /></div> },
-      { key: "kn", gap: 10, el: <div className="dz-notas4">{NOTAS_CORTAS.map(([t, x]) => <div key={t}><div className="dz-eyebrow">{t}</div><p>{x}</p></div>)}</div> },
+      { key: "kh", gap: 14, keep: true, el: <div className="dz-sec"><h2>Antes de <em>reservar</em></h2><span className="rule" /></div> },
+      { key: "kn", gap: 10, el: <div className="dz-antes">
+        <div className="lista">{NOTAS_CORTAS.filter(([t]) => t !== "Disponibilidad").map(([t, x]) => <div key={t}><div className="dz-eyebrow">{t}</div><p>{x}</p></div>)}</div>
+        <div className="dz-qrcard">
+          {b.id ? <a href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer"><img src={qrDataUri(cotizacionUrl(b.id))} alt="Código QR a tu cotización completa" /></a>
+            : <span className="dz-qr-falta">El QR sale al descargar</span>}
+          <div className="dz-eyebrow">Tu cotización completa</div>
+          {b.id ? <a className="url" href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer">casa-maracuya.com</a> : <span className="url">casa-maracuya.com</span>}
+          <p>Noche a noche, qué incluye y fotos de la casa.</p>
+          <p className="ct"><a href={NORMAS_URL} target="_blank" rel="noreferrer">Normas de la casa</a><br /><span className="em">{EMAIL}</span></p>
+        </div></div> },
+
       ...(b.notas.length ? [{ key: "kx", gap: 14, el: <div>{b.notas.map((n, i) => <p key={i} className="dz-note" style={{ marginTop: i ? 4 : 0 }}>{n}</p>)}</div> }] : []),
-      { key: "kq", gap: 12, el: <div className="dz-qrbox">
-        {b.id ? <a href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer"><img src={qrDataUri(cotizacionUrl(b.id))} alt="Código QR a tu cotización completa" /></a>
-          : <span className="dz-qr-falta">El QR sale al descargar</span>}
-        <div><div className="dz-eyebrow">Tu cotización completa</div>
-          {b.id ? <a className="url" href={cotizacionUrl(b.id)} target="_blank" rel="noreferrer">Ver en casa-maracuya.com</a> : <span className="url">Ver en casa-maracuya.com</span>}
-          <p>El precio noche a noche, lo que incluye tu plan y fotos de la casa.</p>
-          <p>Normas: <a href={NORMAS_URL} target="_blank" rel="noreferrer"><b>casa-maracuya.com/normas</b></a> · <b>{EMAIL}</b></p></div></div> },
     ] : [
     // Cómo reservar
     { key: "rh", gap: 22, keep: true, el: <div className="dz-sec"><h2>Cómo <em>reservar</em></h2><span className="rule" /></div> },
     ...[`Confírmanos tus fechas por WhatsApp: te las apartamos por 24 horas mientras haces el pago.`,
-      `Te enviamos los datos de pago por WhatsApp. Paga el total por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante.`,
+      `Te enviamos los datos de pago por WhatsApp. Abona el 70 % por ${METODOS.map(m => m === "Efectivo USD" ? "en efectivo en dólares" : m).join(", ").replace(/, ([^,]*)$/, " o $1")}${b.codigo ? `, indicando el código ${b.codigo},` : ""} y envíanos el comprobante.`,
       "Te llega por correo tu código de reserva y el acceso a «Mi reserva», donde llenas la ficha de registro y firmas las normas desde el celular."]
       .map((t, i, a) => ({ key: `s${i}`, gap: i ? 5 : 10, keep: i < a.length - 1, el: <div>
         <div className="dz-step"><span className="num">{i + 1}</span><span>{t}</span></div>
         {i === a.length - 1 && <p className="dz-contact" style={{ marginTop: 8 }}>WhatsApp <b>{WA_TXT}</b> · <b>{EMAIL}</b> · casa-maracuya.com</p>}</div> })),
     // Política de cancelación: con el mismo estilo de las demás secciones del documento.
     { key: "ph", gap: 22, keep: true, el: <div className="dz-sec"><h2>Política de <em>cancelación</em></h2><span className="rule" /></div> },
-    ...["La reserva se confirma con el pago del 100 % y debe hacerse con al menos 24 horas de anticipación.",
+    ...["La reserva se confirma con el abono del 70 % (o el 100 %) y debe hacerse con al menos 24 horas de anticipación. El resto se paga hasta 7 días antes de la llegada.",
       "Las tarifas no son reembolsables.",
       "Se permiten cambios de fecha avisando con un mínimo de 15 días antes de la llegada, sujetos a disponibilidad."]
       .map((t, i, a) => ({ key: `p${i}`, gap: i ? 6 : 10, keep: i < a.length - 1, el: <p className="dz-note">{t}</p> })),
@@ -314,6 +336,7 @@ export function buildBudget(f, S) {
     return [p, [...g].map(([v, c]) => [`${nn(c)} × $ ${fmtN(v)}`, v * c])];
   }));
   return { nombre: f.nombre.trim(), emitido: TODAY, boxes, paquetes, rows, totals, noches: n, notas, auto, desglose, moneda,
+    personas: f.personas, llegada: fechas ? f.in : null,
     aside: fechas ? `${noches} · ${A.getFullYear()}` : noches, fechas, falta: rows.some(r => paquetes.some(p => r.vals[p] == null)) };
 }
 
