@@ -2,6 +2,7 @@ import { CotizarBs } from "./bs.jsx";
 import HoyDireccion from "./hoydir.jsx";
 import { Gastos } from "./gastos.jsx";
 import { Inventario, areasDe, porAcabarse, AREAS_INV } from "./inventario.jsx";
+import { Nomina, Fijos, porPagar, estadoFijo, sueldoPeriodo } from "./nomina.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
@@ -19,7 +20,7 @@ const L = ({ to, children, className }) => <Link className={className} to={`/adm
 
 /* ---------- HOY ---------- */
 export function Hoy() {
-  const { S, role, R, openSheet } = useMC();
+  const { S, role, R, me, openSheet } = useMC();
   const h = new Date().getHours(); const hi = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
   const d = new Date();
   const act = S.reservas;
@@ -110,6 +111,11 @@ export function Hoy() {
   if (see(["direccion","admin"])) { const sem = Date.now() - 7 * 864e5;
     (S.invMovs || []).filter(m => ["perdida","dano"].includes(m.type) && m.at >= sem).slice(0, 5).forEach(m => { const it = (S.inv || []).find(i => i.id === m.item); if (!it) return;
       al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `${m.type === "dano" ? "Dañado" : "Falta"}: ${Math.abs(m.qty).toLocaleString("es-VE")} ${it.name}`, s: `${AREAS_INV[it.area]}${m.note ? ` · ${m.note}` : ""}`, to: "inventario" }); }); }
+  // Nómina y gastos fijos (0040): lo que toca pagar, a Dirección y Administración; cada gasto fijo, también a su responsable.
+  if (see(["direccion","admin"])) { const { pend } = porPagar(S);
+    if (pend.length) al.push({ i: "money", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Toca pagar la nómina: ${pend.length} ${pend.length === 1 ? "pago" : "pagos"} · ${money(pend.reduce((x, y) => x + sueldoPeriodo(y.p), 0))}`, s: [...new Set(pend.map(x => x.p.name))].join(", "), to: "nomina" }); }
+  (S.fijos || []).filter(f => see(["direccion","admin"]) || f.resp === me?.id).forEach(f => { const e = estadoFijo(S, f);
+    if (!e.pago && e.dias <= 3) al.push({ i: "clock", c: e.dias < 0 ? "var(--danger-bg)" : "var(--s-pre-bg)", k: e.dias < 0 ? "var(--danger)" : "var(--s-pre-ink)", t: `${f.name}: ${e.txt.toLowerCase()}`, s: f.approx ? `Aproximado ${f.cur === "VES" ? `Bs. ${Math.round(f.approx).toLocaleString("es-VE")}` : money(f.approx)}` : "Pago fijo del mes", to: "fijos" }); });
   // Tareas sin dueño en tu área.
   if (!["direccion","recepcion"].includes(role)) { const free = S.tasks.filter(t => t.area === role && !t.done && !t.who && t.due <= TODAY).length;
     if (free) al.push({ i: "tareas", c: "var(--arena)", k: "var(--alga)", t: `${free} ${free === 1 ? "tarea sin asignar" : "tareas sin asignar"} en tu área`, s: "Tómala para que el equipo sepa que la tienes", to: "tareas" }); }
@@ -684,4 +690,4 @@ export function Control() {
   </>;
 }
 
-export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };
+export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, nomina: Nomina, fijos: Fijos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };
