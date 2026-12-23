@@ -31,8 +31,10 @@ export function Hoy() {
   const st = (n, l, to) => <L className="stat press" to={to}><b>{n}</b><span>{l}</span></L>;
   let stats = null;
   if (role === "direccion") stats = <>{st(<>{m.occ}<small>%</small></>, `ocupación de ${MESL[T0.getMonth()]}`, "reportes")}{st(money(m.cash), "cobrado este mes", "pagos")}{st(nuevas.length, nuevas.length === 1 ? "solicitud nueva" : "solicitudes nuevas", "solicitudes")}</>;
-  if (role === "recepcion") stats = <>{st(nuevas.length, "sin responder", "solicitudes")}{st(pres.length, "esperan el pago", "solicitudes")}{st(act.filter(r => r.state === "casa" && r.out === TODAY).length, "salen hoy", "reservas")}</>;
-  if (role === "admin") { const yr = S.payments.filter(p => p.date.startsWith(String(T0.getFullYear()))).reduce((s, p) => s + p.amount, 0); stats = <>{st(money(m.cash), "cobrado este mes", "pagos")}{st(money(yr), `ingresos de ${T0.getFullYear()}`, "reportes")}{st(pres.length, "esperan el pago", "pagos")}</>; }
+  const llegan7 = act.filter(r => r.state === "confirmada" && r.in >= TODAY && r.in <= addDays(TODAY, 7)).length;
+  const conSaldo = act.filter(r => ["confirmada","casa"].includes(r.state) && (r.total || 0) > (r.paid || 0)).length;
+  if (role === "recepcion") stats = <>{st(llegan7, llegan7 === 1 ? "llega esta semana" : "llegan esta semana", "calendario")}{st(conSaldo, conSaldo === 1 ? "debe saldo" : "deben saldo", "reservas")}{st(act.filter(r => r.state === "casa" && r.out === TODAY).length, "salen hoy", "reservas")}</>;
+  if (role === "admin") { const yr = S.payments.filter(p => p.date.startsWith(String(T0.getFullYear()))).reduce((s, p) => s + p.amount, 0); stats = <>{st(money(m.cash), "cobrado este mes", "pagos")}{st(money(yr), `ingresos de ${T0.getFullYear()}`, "reportes")}{st(conSaldo, conSaldo === 1 ? "debe saldo" : "deben saldo", "reservas")}</>; }
   if (role === "cocina") { const al = act.filter(r => HOLDS.includes(r.state) && r.out >= TODAY).flatMap(r => G(r.g).allergies || []); stats = <>{st(enCasa ? enCasa.people : 0, "personas en casa", "cocina")}{st(al.length, al.length === 1 ? "alergia a cuidar" : "alergias a cuidar", "cocina")}{st(S.shopping.filter(s => !s.done).length, "cosas por comprar", "cocina")}</>; }
   if (role === "limpieza") { const ready = S.rooms.filter(x => ["lista","revisada"].includes(x.state)).length; stats = <>{st(<>{ready}<small>/{S.rooms.length}</small></>, "espacios listos", "casa")}{st(S.rooms.length - ready, "por limpiar", "casa")}{st(pend, "tareas de hoy", "tareas")}</>; }
   if (role === "operaciones") { const hoyLlegan = act.filter(r => ["confirmada","casa"].includes(r.state) && r.in === TODAY).length; stats = <>{st(hoyLlegan, hoyLlegan === 1 ? "grupo llega hoy" : "grupos llegan hoy", "calendario")}{st(S.tasks.filter(t => !t.done && t.due <= TODAY).length, "tareas del equipo hoy", "tareas")}{st(S.shopping.filter(s => !s.done).length, "cosas por comprar", "cocina")}</>; }
@@ -42,7 +44,7 @@ export function Hoy() {
 
   let feature = null;
   if (role === "admin") {
-    if (pres.length) feature = <section className="sec"><div className="sec-h"><h2>Esperan el pago</h2><L to="pagos">Ver ingresos</L></div><div className="group res">{pres.slice(0, 3).map(r => <ResRow key={r.id} r={r} extra={r.hold ? <span className="st" style={{ color: "var(--ink)", fontWeight: 800 }}>Vence en {left(r.hold)}</span> : null} />)}</div></section>;
+    if (false) feature = <section className="sec"><div className="sec-h"><h2>Esperan el pago</h2><L to="pagos">Ver ingresos</L></div><div className="group res">{pres.slice(0, 3).map(r => <ResRow key={r.id} r={r} extra={r.hold ? <span className="st" style={{ color: "var(--ink)", fontWeight: 800 }}>Vence en {left(r.hold)}</span> : null} />)}</div></section>;
   } else {
     const r = (role === "cocina" && enCasa) ? enCasa : nextIn;
     if (r) { const g = G(r.g);
@@ -56,13 +58,14 @@ export function Hoy() {
   }
 
   const al = []; const see = x => x.includes(role);
-  // Dirección (spec gastos): sin solicitudes, seguimientos, portal ni cumpleaños; eso lo atiende Recepción.
-  const dir = role === "direccion", seeR = x => see(x) && !dir;
+  // Las solicitudes (quien pidió fechas y no pagó) ya no se muestran a nadie: quedan guardadas en la base
+  // y la casa las atiende por WhatsApp. Dirección tampoco ve portal ni cumpleaños (spec gastos).
+  const dir = role === "direccion", seeR = x => see(x) && !dir, sinSol = () => false;
   const res = id => () => openSheet("res", { id });
   // Solicitudes sin respuesta: la que más espera primero; en rojo si pasó de 12 horas (0019).
-  if (seeR(["direccion","recepcion","admin"])) nuevas.slice().sort((a, b) => a.created - b.created).forEach(r => { const h = horasDesde(r.created), late = h >= RESPONDER_H;
+  if (sinSol()) nuevas.slice().sort((a, b) => a.created - b.created).forEach(r => { const h = horasDesde(r.created), late = h >= RESPONDER_H;
     al.push({ i: late ? "alert" : "chat", c: late ? "rgba(190,84,56,.2)" : "var(--s-nueva-bg)", k: late ? "var(--ink)" : "var(--s-nueva-ink)", t: late ? `${G(r.g).name}: ${Math.floor(h)} h sin respuesta` : `${G(r.g).name} pidió fechas`, s: `${frange(r.in, r.out)} · ${r.people} pers. · llegó por ${r.channel}`, on: res(r.id) }); });
-  if (seeR(["direccion","recepcion","admin"])) S.reservas.filter(r => pideSeguimiento(S, r)).forEach(r => al.push({ i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Hacer seguimiento: ${G(r.g).name}`, s: `${Math.floor(horasDesde(ultimaActividad(S, r)) / 24)} días sin novedad · ${frange(r.in, r.out)}`, on: res(r.id) }));
+  if (sinSol()) S.reservas.filter(r => pideSeguimiento(S, r)).forEach(r => al.push({ i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Hacer seguimiento: ${G(r.g).name}`, s: `${Math.floor(horasDesde(ultimaActividad(S, r)) / 24)} días sin novedad · ${frange(r.in, r.out)}`, on: res(r.id) }));
   // Portal «Mi reserva» (0020): el acceso que falta enviar, la ficha que no han llenado y la que acaban de firmar.
   if (seeR(["direccion","recepcion","admin"])) S.reservas.filter(r => portalPendiente(r)).sort((a, b) => a.in < b.in ? -1 : 1).forEach(r => {
     const enviar = portalPendiente(r) === "enviar", d = diff(TODAY, r.in), cuando = d === 0 ? "llega hoy" : d === 1 ? "llega mañana" : `llega en ${d} días`;
@@ -73,7 +76,7 @@ export function Hoy() {
     al.push({ i: "check", c: "var(--good-bg)", k: "var(--good)", t: `${G(r.g).name} llenó y firmó la ficha`, s: `${frange(r.in, r.out)} · ya está en su reserva`, on: res(r.id) }));
   if (see(["direccion","admin"])) (S.approvals || []).filter(a => a.state === "pendiente").forEach(a => { const r = S.reservas.find(x => x.id === a.res);
     al.push({ i: "alert", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Cobro por aprobar: ${r ? G(r.g).name : "reserva"}`, s: a.detail, on: () => openSheet("aprob", { id: a.id }) }); });
-  if (seeR(["direccion","recepcion","admin"])) pres.forEach(r => al.push(r.paid > 0
+  if (sinSol()) pres.forEach(r => al.push(r.paid > 0
     ? { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name} abonó ${money(r.paid)} · faltan ${money(Math.max(0, (r.total || 0) - r.paid))} para confirmar`, s: `${frange(r.in, r.out)} · registra el resto del pago o cancela la reserva`, on: res(r.id) }
     : { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name}: las fechas apartadas vencen en ${left(r.hold)}`, s: "Si no paga, las fechas se liberan solas", on: res(r.id) }));
   // Se olvidó marcar la llegada o cerrar la salida: sin esto no salen las tareas de salida ni la reseña.
@@ -235,7 +238,7 @@ export function pagoDe(r) {
   return { cls: TODAY > addDays(r.in, -7) ? "vence" : "saldo", tag: `${pct} %`, pct };
 }
 export function Calendario() {
-  const { S, openSheet, toast, canMove } = useMC();
+  const { S, openSheet, toast, canMove, canPay } = useMC();
   const [[y, mo], setM] = useState([T0.getFullYear(), T0.getMonth()]);
   const nav = n => { const x = new Date(y, mo + n, 1); setM([x.getFullYear(), x.getMonth()]); };
   const first = new Date(y, mo, 1); const start = (first.getDay() + 6) % 7; const days = new Date(y, mo + 1, 0).getDate();
@@ -243,7 +246,7 @@ export function Calendario() {
   // Solo lo que ocupa la casa: las solicitudes sin pagar viven en Solicitudes, no en el calendario.
   const active = S.reservas.filter(r => OCUPA.includes(r.state));
   const G = id => S.guests[id] || {};
-  const tap = s => { const r = active.find(x => x.in <= s && s < x.out); if (r) return openSheet("res", { id: r.id }); const b = S.blocks.find(x => x.from <= s && s < x.to); if (b) return toast(`Bloqueada: ${b.reason}`); if (canMove && s >= TODAY) return openSheet("newRes", { date: s }); toast("Libre"); };
+  const tap = s => { const r = active.find(x => x.in <= s && s < x.out); if (r) return openSheet("res", { id: r.id }); const b = S.blocks.find(x => x.from <= s && s < x.to); if (b) return toast(`Bloqueada: ${b.reason}`); if (canMove && s >= TODAY) return canPay ? openSheet("paid", { date: s }) : toast("Libre"); toast("Libre"); };
   const enMes = r => r.out > `${y}-${String(mo + 1).padStart(2, "0")}-01` && r.in <= `${y}-${String(mo + 1).padStart(2, "0")}-${days}`;
   const inMonth = active.filter(enMes).sort((a, b) => a.in < b.in ? -1 : 1);
   const piden = S.reservas.filter(r => (r.state === "nueva" || r.state === "conversacion") && !pasada(r) && enMes(r)).length;
@@ -264,7 +267,6 @@ export function Calendario() {
       <div className="legend"><span><i className="dot pagada" />Pagada 100 %</span><span><i className="dot saldo" />Con saldo (muestra lo pagado)</span><span><i className="dot vence" />Saldo vencido</span>
         {["pre","casa","finalizada"].map(s => <span key={s}><i className="dot" style={{ background: `var(--s-${s})` }} />{STATE[s]}</span>)}<span><i className="dot" style={{ background: "repeating-linear-gradient(135deg,var(--ink3) 0 2px,transparent 2px 4px)" }} />Bloqueada</span></div>
     </div>
-    {piden > 0 && canMove && <Link className="cal-piden press" to="/admin/solicitudes"><Icon n="chat" c="s" /><span className="grow">{piden === 1 ? "1 persona pidió" : `${piden} personas pidieron`} fechas en {MESL[mo]} y todavía no {piden === 1 ? "paga" : "pagan"}</span><span className="lk">Ver solicitudes</span></Link>}
     <section className="sec"><div className="sec-h">En {MESL[mo]}</div><div className="group res">{inMonth.length ? inMonth.map(r => <ResRow key={r.id} r={r} />) : <Empty icon="calendario">Este mes todavía está libre.</Empty>}</div></section>
   </>;
 }
@@ -272,7 +274,7 @@ export function Calendario() {
 /* ---------- HUÉSPEDES ---------- */
 export function Huespedes() {
   const { S, role, openSheet } = useMC();
-  const [q, setQ] = useState(""); const [tipo, setTipo] = useState("huespedes");
+  const [q, setQ] = useState(""); const tipo = "huespedes"; // Solo quien vino o tiene una reserva pagada; los interesados quedan guardados pero no se listan.
   // Huésped = ya confirmó alguna vez (pagó o vino). Quien solo pidió fechas es un interesado: no se mezcla con los clientes.
   const resDe = {}; S.reservas.forEach(r => { (resDe[r.g] = resDe[r.g] || []).push(r); });
   const esHuesped = id => { const rs = resDe[id] || []; return !rs.length || rs.some(r => ["confirmada","casa","finalizada"].includes(r.state) || r.paid > 0); };
@@ -292,8 +294,6 @@ export function Huespedes() {
   return <>
     <Head title="Huéspedes" lead={role === "cocina" ? "Alergias y gustos de cada huésped. Anota lo que más les gustó para la próxima vez." : "La ficha de cada persona: lo que le gusta, sus alergias y cuántas veces ha venido."} />
     <label className="search"><Icon n="search" c="s" /><span className="sr">Buscar huésped</span><input className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Buscar por nombre o ciudad" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></label>
-    <div style={{ marginTop: 12 }}><Seg value={tipo} onChange={setTipo} label="Quiénes" options={[["huespedes", `Huéspedes · ${nH}`], ["interesados", `Interesados · ${todos.length - nH}`], ["todos", "Todos"]]} /></div>
-    {tipo === "interesados" && <p className="sec-f">Personas que pidieron fechas pero todavía no han confirmado. Pasan solas a Huéspedes cuando pagan.</p>}
     <section className="sec"><div className="group inset-av">{list.length ? list.map(([id, g]) =>
       <button key={id} className="row press" onClick={() => openSheet("guest", { id })}>
         <span className="avatar m" style={{ background: "var(--accent-bg)", color: "var(--accent-ink)" }}>{initials(g.name)}</span>

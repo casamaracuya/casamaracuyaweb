@@ -29,18 +29,18 @@ export const nights = r => diff(r.in, r.out);
 // jefe: a quién reporta. money: ve dinero. phone: ve teléfonos y documentos de los huéspedes.
 export const ROLES = {
   direccion: { name: "Dirección", sub: "CEO & Founder · reservas y estrategia", icon: "crown", money: true, phone: true, jefe: null,
-    tabs: ["hoy","solicitudes","reservas","calendario","mas"], more: ["control","gastos","huespedes","tareas","casa","cocina","pagos","tarifas","reportes","equipo"],
+    tabs: ["hoy","reservas","calendario","gastos","mas"], more: ["control","huespedes","tareas","casa","cocina","pagos","tarifas","reportes","equipo"],
     ve: "Todo: reservas, ingresos, fichas de los huéspedes, el trabajo de cada área y el semáforo de calidad de cada estadía.",
     hace: ["Supervisa todo: el historial de cada cliente y la pantalla Control","Ficha de registro de cada grupo: el titular la firma en papel y se pasa al panel","Tarifas, promociones y quién entra al panel","Revisa los informes de Calidad y los balances de Administración"],
     recibe: "Las solicitudes nuevas, cada semáforo en rojo y el informe de Calidad al final de cada estadía." },
   admin: { name: "Administración y Finanzas", sub: "Faby · contabilidad, nómina y caja chica", icon: "money", money: true, phone: true, jefe: "direccion",
-    tabs: ["hoy","solicitudes","reservas","pagos","mas"], more: ["gastos","calendario","huespedes","tareas","casa","cocina","tarifas","reportes","equipo"],
+    tabs: ["hoy","reservas","pagos","gastos","mas"], more: ["calendario","huespedes","tareas","casa","cocina","tarifas","reportes","equipo"],
     ve: "Todo el panel: reservas, pagos con su comprobante, ingresos, reportes y el trabajo de cada área.",
     hace: ["Aprueba o rechaza los cobros que no coinciden con su cotización","Revisa y cuadra los pagos de cada reserva","Revisa los ingresos de cada mes y temporada","Contabilidad, nómina, caja chica e inventarios (en su sistema contable)"],
     recibe: "Cada cobro que espera su aprobación y el aviso cuando una reserva apartada está por vencer sin pago." },
   // Se reactiva (0017): la persona del WhatsApp, de confianza. Habla con el cliente, cotiza, cobra y recibe.
   recepcion: { name: "Recepción y reservas", sub: "WhatsApp, cotizaciones, cobros, llegadas y salidas", icon: "chat", phone: true, jefe: "direccion",
-    tabs: ["hoy","solicitudes","reservas","calendario","mas"], more: ["huespedes","tareas","casa","cocina"],
+    tabs: ["hoy","reservas","calendario","huespedes","mas"], more: ["tareas","casa","cocina"],
     ve: "Solicitudes, cotizaciones, reservas, calendario, fichas de los huéspedes y los pagos de sus reservas.",
     hace: ["Responde por WhatsApp y arma la cotización con su código","Registra el pago con su comprobante; la reserva se confirma sola al 100 %","Si el cobro no coincide con la cotización, pide la aprobación de Administración","Recibe y despide al grupo con el código de reserva"],
     recibe: "Cada solicitud nueva y el aviso cuando Administración aprueba o rechaza una diferencia de cobro." },
