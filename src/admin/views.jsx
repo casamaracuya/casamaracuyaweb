@@ -1,4 +1,6 @@
 import { CotizarBs } from "./bs.jsx";
+import HoyDireccion from "./hoydir.jsx";
+import { Gastos } from "./gastos.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
@@ -54,22 +56,24 @@ export function Hoy() {
   }
 
   const al = []; const see = x => x.includes(role);
+  // Dirección (spec gastos): sin solicitudes, seguimientos, portal ni cumpleaños; eso lo atiende Recepción.
+  const dir = role === "direccion", seeR = x => see(x) && !dir;
   const res = id => () => openSheet("res", { id });
   // Solicitudes sin respuesta: la que más espera primero; en rojo si pasó de 12 horas (0019).
-  if (see(["direccion","recepcion","admin"])) nuevas.slice().sort((a, b) => a.created - b.created).forEach(r => { const h = horasDesde(r.created), late = h >= RESPONDER_H;
+  if (seeR(["direccion","recepcion","admin"])) nuevas.slice().sort((a, b) => a.created - b.created).forEach(r => { const h = horasDesde(r.created), late = h >= RESPONDER_H;
     al.push({ i: late ? "alert" : "chat", c: late ? "rgba(190,84,56,.2)" : "var(--s-nueva-bg)", k: late ? "var(--ink)" : "var(--s-nueva-ink)", t: late ? `${G(r.g).name}: ${Math.floor(h)} h sin respuesta` : `${G(r.g).name} pidió fechas`, s: `${frange(r.in, r.out)} · ${r.people} pers. · llegó por ${r.channel}`, on: res(r.id) }); });
-  if (see(["direccion","recepcion","admin"])) S.reservas.filter(r => pideSeguimiento(S, r)).forEach(r => al.push({ i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Hacer seguimiento: ${G(r.g).name}`, s: `${Math.floor(horasDesde(ultimaActividad(S, r)) / 24)} días sin novedad · ${frange(r.in, r.out)}`, on: res(r.id) }));
+  if (seeR(["direccion","recepcion","admin"])) S.reservas.filter(r => pideSeguimiento(S, r)).forEach(r => al.push({ i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Hacer seguimiento: ${G(r.g).name}`, s: `${Math.floor(horasDesde(ultimaActividad(S, r)) / 24)} días sin novedad · ${frange(r.in, r.out)}`, on: res(r.id) }));
   // Portal «Mi reserva» (0020): el acceso que falta enviar, la ficha que no han llenado y la que acaban de firmar.
-  if (see(["direccion","recepcion","admin"])) S.reservas.filter(r => portalPendiente(r)).sort((a, b) => a.in < b.in ? -1 : 1).forEach(r => {
+  if (seeR(["direccion","recepcion","admin"])) S.reservas.filter(r => portalPendiente(r)).sort((a, b) => a.in < b.in ? -1 : 1).forEach(r => {
     const enviar = portalPendiente(r) === "enviar", d = diff(TODAY, r.in), cuando = d === 0 ? "llega hoy" : d === 1 ? "llega mañana" : `llega en ${d} días`;
     al.push({ i: enviar ? "chat" : "alert", c: enviar ? "var(--s-nueva-bg)" : "var(--s-pre-bg)", k: enviar ? "var(--s-nueva-ink)" : "var(--s-pre-ink)",
       t: enviar ? `Falta enviar el acceso a ${G(r.g).name}` : `${G(r.g).name} no ha llenado la ficha`,
       s: enviar ? `${frange(r.in, r.out)} · para que llene la ficha en Mi reserva` : `${cuando} · ${(r.ficha.parts || []).length ? `va por ${(r.ficha.parts || []).length} de 5 partes` : "no la ha empezado"} · reenvíale el acceso`, on: res(r.id) }); });
-  if (see(["direccion","recepcion","admin"])) S.reservas.filter(r => r.ficha?.origin === "cliente" && r.ficha.signed && Date.now() - r.ficha.signed < 48 * 36e5 && r.in >= TODAY).forEach(r =>
+  if (seeR(["direccion","recepcion","admin"])) S.reservas.filter(r => r.ficha?.origin === "cliente" && r.ficha.signed && Date.now() - r.ficha.signed < 48 * 36e5 && r.in >= TODAY).forEach(r =>
     al.push({ i: "check", c: "var(--good-bg)", k: "var(--good)", t: `${G(r.g).name} llenó y firmó la ficha`, s: `${frange(r.in, r.out)} · ya está en su reserva`, on: res(r.id) }));
   if (see(["direccion","admin"])) (S.approvals || []).filter(a => a.state === "pendiente").forEach(a => { const r = S.reservas.find(x => x.id === a.res);
     al.push({ i: "alert", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Cobro por aprobar: ${r ? G(r.g).name : "reserva"}`, s: a.detail, on: () => openSheet("aprob", { id: a.id }) }); });
-  if (see(["direccion","recepcion","admin"])) pres.forEach(r => al.push(r.paid > 0
+  if (seeR(["direccion","recepcion","admin"])) pres.forEach(r => al.push(r.paid > 0
     ? { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name} abonó ${money(r.paid)} · faltan ${money(Math.max(0, (r.total || 0) - r.paid))} para confirmar`, s: `${frange(r.in, r.out)} · registra el resto del pago o cancela la reserva`, on: res(r.id) }
     : { i: "clock", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${G(r.g).name}: las fechas apartadas vencen en ${left(r.hold)}`, s: "Si no paga, las fechas se liberan solas", on: res(r.id) }));
   // Se olvidó marcar la llegada o cerrar la salida: sin esto no salen las tareas de salida ni la reseña.
@@ -88,7 +92,7 @@ export function Hoy() {
     if (hab || fuera) al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `La casa no está lista: ${G(r.g).name} llega ${rel(r.in)}`,
       s: [hab && `${hab} ${hab === 1 ? "espacio" : "espacios"} sin limpiar`, fuera && `${fuera} ${fuera === 1 ? "pendiente" : "pendientes"} afuera`].filter(Boolean).join(" · "), to: "casa" }); });
   // Cumpleaños: de los huéspedes y sus acompañantes en los próximos 14 días, o durante una estadía próxima.
-  if (see(["direccion","recepcion","cocina","servicio","calidad"])) {
+  if (seeR(["direccion","recepcion","cocina","servicio","calidad"])) {
     const seen = new Set();
     act.filter(r => HOLDS.includes(r.state) && r.out >= TODAY).forEach(r => { const g = G(r.g); const bd = birthdaysIn(g, r.in, r.out);
       if (bd.length) { seen.add(r.g); al.push({ i: "gift", c: "var(--sol)", k: "var(--alga)", t: `Cumpleaños durante la estadía: ${bd.join(", ")}`, s: `${g.name} · ${frange(r.in, r.out)}`, on: res(r.id) }); } });
@@ -103,6 +107,7 @@ export function Hoy() {
   const AlertRow = ({ a }) => { const inner = <><span className="ico" style={{ background: a.c, color: a.k }}><Icon n={a.i} c="s" w="f" /></span><span className="grow"><span className="t" style={{ whiteSpace: "normal" }}>{a.t}</span><span className="st">{a.s}</span></span><Icon n="chev" c="s chev" /></>;
     return a.to ? <L className="row press" to={a.to}>{inner}</L> : <button className="row press" onClick={a.on}>{inner}</button>; };
 
+  if (dir) return <HoyDireccion al={al} AlertRow={AlertRow} />;
   return <>
     <Head eyebrow={<>{DIAL[d.getDay()]} {d.getDate()} de {MESL[d.getMonth()]}</>} title={<>{hi},<br /><em>{R.name.toLowerCase()}</em></>}><div className="stats">{stats}</div></Head>
     {feature}
@@ -672,4 +677,4 @@ export function Control() {
   </>;
 }
 
-export const VIEW_CMP = { control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };
+export const VIEW_CMP = { gastos: Gastos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };

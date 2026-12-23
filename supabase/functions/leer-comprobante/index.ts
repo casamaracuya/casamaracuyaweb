@@ -50,6 +50,16 @@ Lee solo lo que se ve en la imagen. No inventes ni completes datos.
 - Si ves varios montos (comisión, saldo), el monto es lo que se pagó o transfirió.
 Si la imagen no es un comprobante de pago, pon es_comprobante=false y explica en nota qué es.`;
 
+// Gastos (0038): la foto es la factura o el recibo de una compra de la casa.
+const INSTRUCCIONES_FACTURA = `Eres el asistente de gastos de una casa vacacional en Venezuela. Te llega la foto de una factura, recibo, ticket o comprobante de pago de una compra de la casa (mercado, gasolina, repuestos, servicios…).
+Lee solo lo que se ve en la imagen. No inventes ni completes datos.
+- es_comprobante=true si es una factura, recibo, ticket o comprobante de pago; false si es otra cosa (explica en nota).
+- monto es el TOTAL pagado (no el subtotal ni el IVA por separado).
+- En Venezuela los montos en bolívares usan punto para miles y coma para decimales: «1.015.207,50» es 1015207.5.
+- Moneda: «Bs.», «VES» o un comercio venezolano con montos grandes es bolívar; «$» o «USD» es dólar; «COP» o «pesos» son pesos colombianos; «€» es euro. Si no estás seguro, pon «No se ve».
+- metodo: cómo se pagó si se ve (efectivo, punto de venta, pago móvil, Zelle, Binance); si no se ve, «No se ve».
+- referencia: número de factura o de control si se ve.`;
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -60,12 +70,15 @@ Deno.serve(async req => {
     const { data: { user: u } } = await user.auth.getUser();
     if (!u) return json({ error: "Inicia sesión en el panel" }, 401);
     const { data: perfil } = await user.from("perfiles").select("roles").eq("id", u.id).maybeSingle();
-    if (!(perfil?.roles || []).some((r: string) => ["direccion", "admin", "recepcion"].includes(r))) return json({ error: "Tu rol no registra pagos" }, 403);
+    const cuerpo = await req.json().catch(() => ({}));
+    const factura = cuerpo.clase === "factura";
+    // Pagos: quien cobra. Facturas: cualquiera del equipo con un rol (cada quien anota sus gastos).
+    if (factura ? !(perfil?.roles || []).length : !(perfil?.roles || []).some((r: string) => ["direccion", "admin", "recepcion"].includes(r))) return json({ error: "Tu rol no registra pagos" }, 403);
 
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "sin_llave", mensaje: "Falta configurar la lectura automática (ANTHROPIC_API_KEY)" }, 503);
 
-    const { imagen, tipo } = await req.json().catch(() => ({}));
+    const { imagen, tipo } = cuerpo;
     if (typeof imagen !== "string" || imagen.length < 100) return json({ error: "Falta la imagen" }, 400);
     if (imagen.length > 7_000_000) return json({ error: "La imagen es muy grande" }, 413);
     const pdf = tipo === "application/pdf";
@@ -78,11 +91,11 @@ Deno.serve(async req => {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model: MODELO, max_tokens: 400, system: INSTRUCCIONES,
+        model: MODELO, max_tokens: 400, system: factura ? INSTRUCCIONES_FACTURA : INSTRUCCIONES,
         tools: [HERRAMIENTA], tool_choice: { type: "tool", name: "comprobante" },
         messages: [{ role: "user", content: [
           archivo,
-          { type: "text", text: "Lee este comprobante." }
+          { type: "text", text: factura ? "Lee esta factura." : "Lee este comprobante." }
         ] }]
       })
     });

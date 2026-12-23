@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gastos · esquema de la base de datos</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Manrope:wght@400;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Manrope,system-ui,sans-serif;background:#F7F7F7;color:#2E2E24;padding:3rem 2rem;display:flex;justify-content:center}
+.frame{max-width:1240px;width:100%}.eyebrow{font-family:'Geist Mono',monospace;font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:#6A6A5C;margin-bottom:.5rem}
+h1{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:2.1rem;letter-spacing:-.01em;margin-bottom:.4rem}p.lead{color:#6A6A5C;font-size:.92rem;max-width:760px;margin-bottom:1.6rem;line-height:1.5}
+.wrap{overflow-x:auto}svg{width:100%;min-width:1200px;display:block}</style></head><body><div class="frame">
+<p class="eyebrow">Casa Maracuyá · base de datos · migración 0038</p><h1>Gastos, cajas y dinero del equipo</h1>
+<p class="lead">Cada movimiento sale de una caja, entra a otra o a las dos, lleva su categoría, quién lo anotó y su comprobante. Los pagos de las reservas entran solos a la cuenta de la casa con el mismo método. Nada se borra: un error se corrige con un ajuste.</p>
+<div class="wrap"><svg viewBox="0 0 1200 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gastos-schema-title gastos-schema-desc">
+<title id="gastos-schema-title">Gastos, cajas y dinero del equipo</title>
+<desc id="gastos-schema-desc">Esquema de cinco tablas: movimientos se conecta con cajas (origen y destino), categorias_gasto y perfiles; cajas pertenece a un perfil; los pagos de reservas entran a la caja de la casa con el mismo método.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6A6A5C"/></marker></defs>
+<rect width="100%" height="100%" fill="#F7F7F7"/><path d="M680,308 H752 Q760,308 760,300 V100 Q760,92 768,92 H840" fill="none" stroke="#6A6A5C" stroke-width="1"  marker-end="url(#arrow)"/>
+<path d="M680,332 H776 Q784,332 784,324 V116 Q784,108 792,108 H840" fill="none" stroke="#6A6A5C" stroke-width="1"  marker-end="url(#arrow)"/>
+<path d="M440,428 H280" fill="none" stroke="#6A6A5C" stroke-width="1"  marker-end="url(#arrow)"/>
+<path d="M440,380 H344 Q336,380 336,372 V116 Q336,108 328,108 H280" fill="none" stroke="#6A6A5C" stroke-width="1"  marker-end="url(#arrow)"/>
+<path d="M1080,196 H1088 Q1096,196 1096,188 V28 Q1096,20 1088,20 H316 Q308,20 308,28 V84 Q308,92 300,92 H280" fill="none" stroke="#6A6A5C" stroke-width="1"  marker-end="url(#arrow)"/>
+<path d="M1080,512 H1104 Q1112,512 1112,504 V228 Q1112,220 1104,220 H1080" fill="none" stroke="#6A6A5C" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<rect x="772" y="74" width="64" height="12" rx="2" fill="#F7F7F7"/><text x="804.0" y="83" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">RESTRICT</text>
+<rect x="790" y="114" width="48" height="12" rx="2" fill="#F7F7F7"/><text x="814.0" y="123" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">RESTRICT</text>
+<rect x="372" y="410" width="56" height="12" rx="2" fill="#F7F7F7"/><text x="400.0" y="419" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">RESTRICT</text>
+<rect x="344" y="236" width="56" height="12" rx="2" fill="#F7F7F7"/><text x="372.0" y="245" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">SET NULL</text>
+<rect x="664" y="26" width="56" height="12" rx="2" fill="#F7F7F7"/><text x="692.0" y="35" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">SET NULL</text>
+<rect x="1120" y="360" width="64" height="12" rx="2" fill="#F7F7F7"/><text x="1152.0" y="369" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".06em">POR MÉTODO</text>
+<rect x="40" y="60" width="240" height="100" rx="6" fill="#ffffff" stroke="#2E2E24" stroke-width="1"/>
+<rect x="40" y="60" width="240" height="28" rx="6" fill="rgba(46,46,36,0.04)"/><rect x="40" y="80" width="240" height="8" fill="rgba(46,46,36,0.04)"/>
+<line x1="40" y1="88" x2="280" y2="88" stroke="rgba(46,46,36,0.22)"/>
+<text x="52" y="78" fill="#2E2E24" font-size="12" font-weight="700" font-family="Manrope,sans-serif">perfiles</text>
+<rect x="224" y="68" width="44" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.40)" stroke-width="0.8"/><text x="246.0" y="77" fill="#2E2E24" opacity=".8" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".08em">EXISTE</text>
+<rect x="40.5" y="88" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="52" y="104" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">id</text>
+<rect x="164" y="94" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="174" y="103" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text>
+<text x="268" y="104" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="52" y="128" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">nombre</text>
+<rect x="164" y="118" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="174" y="127" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="268" y="128" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="40.5" y="136" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="52" y="152" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">roles</text>
+<text x="268" y="152" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text[]</text>
+<rect x="40" y="388" width="240" height="124" rx="6" fill="#ffffff" stroke="#2E2E24" stroke-width="1"/>
+<rect x="40" y="388" width="240" height="28" rx="6" fill="rgba(196,165,108,0.16)"/><rect x="40" y="408" width="240" height="8" fill="rgba(196,165,108,0.16)"/>
+<line x1="40" y1="416" x2="280" y2="416" stroke="rgba(46,46,36,0.22)"/>
+<text x="52" y="406" fill="#2E2E24" font-size="12" font-weight="700" font-family="Manrope,sans-serif">categorias_gasto</text>
+<rect x="224" y="396" width="44" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.40)" stroke-width="0.8"/><text x="246.0" y="405" fill="#2E2E24" opacity=".8" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".08em">NUEVA</text>
+<rect x="40.5" y="416" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="52" y="432" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">clave</text>
+<rect x="164" y="422" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="174" y="431" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text>
+<text x="268" y="432" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<text x="52" y="456" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">nombre</text>
+<rect x="164" y="446" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="174" y="455" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="268" y="456" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="40.5" y="464" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="52" y="480" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">padre</text>
+<text x="268" y="480" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<text x="52" y="504" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">orden</text>
+<text x="268" y="504" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">int</text>
+<rect x="440" y="220" width="240" height="244" rx="6" fill="#ffffff" stroke="#2E2E24" stroke-width="1"/>
+<rect x="440" y="220" width="240" height="28" rx="6" fill="rgba(196,165,108,0.16)"/><rect x="440" y="240" width="240" height="8" fill="rgba(196,165,108,0.16)"/>
+<line x1="440" y1="248" x2="680" y2="248" stroke="rgba(46,46,36,0.22)"/>
+<text x="452" y="238" fill="#2E2E24" font-size="12" font-weight="700" font-family="Manrope,sans-serif">movimientos</text>
+<rect x="624" y="228" width="44" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.40)" stroke-width="0.8"/><text x="646.0" y="237" fill="#2E2E24" opacity=".8" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".08em">NUEVA</text>
+<rect x="440.5" y="248" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="452" y="264" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">id</text>
+<rect x="564" y="254" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="263" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text>
+<text x="668" y="264" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="452" y="288" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">tipo</text>
+<rect x="564" y="278" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="287" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="668" y="288" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="440.5" y="296" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="452" y="312" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">caja_origen</text>
+<rect x="564" y="302" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="311" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="668" y="312" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="452" y="336" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">caja_destino</text>
+<rect x="564" y="326" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="335" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="668" y="336" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<rect x="440.5" y="344" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="452" y="360" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">monto_usd</text>
+<rect x="564" y="350" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="359" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="668" y="360" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">numeric(14,2)</text>
+<text x="452" y="384" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">creado_por</text>
+<rect x="564" y="374" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="383" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="668" y="384" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<rect x="440.5" y="392" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="452" y="408" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">comprobante_path</text>
+<rect x="564" y="398" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="407" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="668" y="408" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<text x="452" y="432" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">categoria</text>
+<rect x="564" y="422" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="574" y="431" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="668" y="432" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="440.5" y="440" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="452" y="456" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace">+ 5 columnas más: fecha, monto, tasa…</text>
+<rect x="840" y="60" width="240" height="196" rx="6" fill="#ffffff" stroke="#2E2E24" stroke-width="1"/>
+<rect x="840" y="60" width="240" height="28" rx="6" fill="rgba(196,165,108,0.16)"/><rect x="840" y="80" width="240" height="8" fill="rgba(196,165,108,0.16)"/>
+<line x1="840" y1="88" x2="1080" y2="88" stroke="rgba(46,46,36,0.22)"/>
+<text x="852" y="78" fill="#2E2E24" font-size="12" font-weight="700" font-family="Manrope,sans-serif">cajas</text>
+<rect x="1024" y="68" width="44" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.40)" stroke-width="0.8"/><text x="1046.0" y="77" fill="#2E2E24" opacity=".8" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".08em">NUEVA</text>
+<rect x="840.5" y="88" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="104" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">id</text>
+<rect x="964" y="94" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="103" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text>
+<text x="1068" y="104" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="852" y="128" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">nombre</text>
+<rect x="964" y="118" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="127" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="128" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="840.5" y="136" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="152" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">moneda</text>
+<rect x="964" y="142" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="151" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="152" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">USD|VES</text>
+<text x="852" y="176" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">tipo</text>
+<rect x="964" y="166" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="175" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="176" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">casa|empleado</text>
+<rect x="840.5" y="184" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="200" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">dueno</text>
+<rect x="964" y="190" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="199" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="1068" y="200" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="852" y="224" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">metodo</text>
+<text x="1068" y="224" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="840.5" y="232" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="248" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">activa</text>
+<rect x="964" y="238" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="247" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="248" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">boolean</text>
+<rect x="840" y="400" width="240" height="148" rx="6" fill="#ffffff" stroke="#2E2E24" stroke-width="1"/>
+<rect x="840" y="400" width="240" height="28" rx="6" fill="rgba(46,46,36,0.04)"/><rect x="840" y="420" width="240" height="8" fill="rgba(46,46,36,0.04)"/>
+<line x1="840" y1="428" x2="1080" y2="428" stroke="rgba(46,46,36,0.22)"/>
+<text x="852" y="418" fill="#2E2E24" font-size="12" font-weight="700" font-family="Manrope,sans-serif">pagos</text>
+<rect x="1024" y="408" width="44" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.40)" stroke-width="0.8"/><text x="1046.0" y="417" fill="#2E2E24" opacity=".8" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle" letter-spacing=".08em">EXISTE</text>
+<rect x="840.5" y="428" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="444" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">id</text>
+<rect x="964" y="434" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="443" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text>
+<text x="1068" y="444" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<text x="852" y="468" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">reserva_id</text>
+<rect x="964" y="458" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="467" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">FK</text>
+<text x="1068" y="468" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">uuid</text>
+<rect x="840.5" y="476" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="492" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">monto</text>
+<rect x="964" y="482" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="491" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="492" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">numeric(10,2)</text>
+<text x="852" y="516" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">metodo</text>
+<rect x="964" y="506" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="515" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="516" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">text</text>
+<rect x="840.5" y="524" width="239" height="24" fill="rgba(46,46,36,0.025)"/>
+<text x="852" y="540" fill="#2E2E24" font-size="12" font-family="Manrope,sans-serif">fecha</text>
+<rect x="964" y="530" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="974" y="539" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">NN</text>
+<text x="1068" y="540" fill="#6A6A5C" font-size="9" font-family="Geist Mono,monospace" text-anchor="end">date</text><line x1="40" y1="584" x2="1160" y2="584" stroke="rgba(46,46,36,0.10)"/><text x="40" y="600" fill="#6A6A5C" font-size="8" font-family="Geist Mono,monospace" letter-spacing=".18em">LEYENDA</text>
+<rect x="40" y="612" width="20" height="12" rx="2" fill="rgba(196,165,108,0.16)" stroke="#2E2E24"/><text x="68" y="621" fill="#6A6A5C" font-size="9">Tabla nueva</text>
+<rect x="160" y="612" width="20" height="12" rx="2" fill="rgba(46,46,36,0.04)" stroke="#2E2E24"/><text x="188" y="621" fill="#6A6A5C" font-size="9">Tabla que ya existe</text>
+<rect x="310" y="612" width="20" height="12" rx="2" fill="none" stroke="rgba(46,46,36,0.35)" stroke-width="0.8"/><text x="320" y="621" fill="#2E2E24" opacity=".75" font-size="8" font-family="Geist Mono,monospace" text-anchor="middle">PK</text><text x="338" y="621" fill="#6A6A5C" font-size="9">Llave principal · FK: llave que apunta a otra tabla · NN: obligatorio</text>
+<line x1="700" y1="618" x2="720" y2="618" stroke="#6A6A5C"/><text x="728" y="621" fill="#6A6A5C" font-size="9">Llave foránea (RESTRICT: no deja borrar · SET NULL: la deja vacía)</text>
+<line x1="1040" y1="618" x2="1060" y2="618" stroke="#6A6A5C" stroke-dasharray="5,4"/><text x="1068" y="621" fill="#6A6A5C" font-size="9">Cruce por método</text></svg></div></div></body></html>
