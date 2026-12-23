@@ -4,6 +4,7 @@ import { useMC, Icon, Head, Chips, Seg, Err, Empty } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, ROLES, money, fdate } from "./util.js";
 import { saldos, bs } from "./hoydir.jsx";
 import { leerFotoComprobante } from "../lib/api.js";
+import { QueCompraste, filasCompra } from "./inventario.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
@@ -113,6 +114,7 @@ export function GastoSheet({ tipo = "gasto", para }) {
   const [origen, setOrigen] = useState(""), [destino, setDestino] = useState(para ? (delEquipo.find(c => c.owner === para && c.cur === "USD")?.id || "") : "");
   const [foto, setFoto] = useState(null), [lect, setLect] = useState(null);
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [compra, setCompra] = useState([]);
   const tasa = S.tasa?.usd || null, n = num(amt), n2 = num(amt2);
   const mon = cur === "VES" ? "Bs." : "$";
 
@@ -156,7 +158,8 @@ export function GastoSheet({ tipo = "gasto", para }) {
     setBusy(true);
     const p = { tipo, fecha, monto: n, concepto: concept.trim(), caja_origen: tipo === "inyeccion" ? null : origen, caja_destino: tipo === "gasto" ? null : destino,
       categoria: tipo === "gasto" ? (sub || cat) : null, monto_destino: tipo === "cambio" ? n2 : null, tasa: tipo === "cambio" ? (cur === "USD" ? n2 / n : n / n2) : null, verificacion: verif?.nota || "" };
-    const e2 = await act(a => a.registrarMovimiento(p, foto), { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
+    const items = tipo === "gasto" ? filasCompra(compra) : [];
+    const e2 = await act(a => items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto), { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
 
   const cajaBtn = (c, on, set) => <button key={c.id} type="button" className="gx-caja press" aria-pressed={on === c.id} onClick={() => set(c.id)}>
@@ -182,6 +185,8 @@ export function GastoSheet({ tipo = "gasto", para }) {
     {tipo === "gasto" && <section className="sec"><div className="sec-h">Categoría</div>
       <Chips value={cat} onChange={v => { setCat(v); setSub(""); }} label="Categoría" options={cats.map(([k, c]) => [k, c.name])} />
       {subs.length > 0 && <div style={{ marginTop: 8 }}><Chips value={sub} onChange={setSub} label="Subcategoría" options={[["", "General"], ...subs.map(([k, c]) => [k, c.name])]} /></div>}</section>}
+
+    {tipo === "gasto" && <QueCompraste rows={compra} setRows={setCompra} cur={cur} />}
 
     {tipo !== "inyeccion" && <section className="sec"><div className="sec-h">Sale de</div>
       {origenes.length ? <div className="gx-cajas">{origenes.map(c => cajaBtn(c, origen, setOrigen))}</div>
