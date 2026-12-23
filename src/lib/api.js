@@ -133,14 +133,20 @@ const real = {
     (me.data || []).forEach(m => S.menus[m.reserva_id] = m.texto);
     (tf.data || []).forEach(t => S.rates[t.clave] = t.monto == null ? "" : String(t.monto));
     // 0035: la tasa BCV del euro más reciente. Si no es de hoy, se le pide al BCV (función tasa-bcv) sin esperar.
-    const tz = await supabase.from("tasas").select("fecha,eur,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
+    const tz = await supabase.from("tasas").select("fecha,eur,usd,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
     const t0 = tz.error ? null : tz.data?.[0];
-    S.tasa = t0 ? { fecha: t0.fecha, eur: Number(t0.eur), fuente: t0.fuente } : null;
+    S.tasa = t0 ? { fecha: t0.fecha, eur: Number(t0.eur), usd: t0.usd != null ? Number(t0.usd) : null, fuente: t0.fuente } : null;
     if (!tz.error && (!t0 || t0.fecha < hoyVE()) && !pedidaTasa) { pedidaTasa = true; supabase.functions.invoke("tasa-bcv", { body: {} }).catch(() => {}); }
     S.promos = (pr.data || []).map(p => ({ id: p.id, name: p.nombre, on: p.activa }));
     S.team = (pe.data || []).map(p => ({ id: p.id, name: p.nombre, roles: p.roles || [], phone: p.telefono || "" }));
     S.audits = (au.data || []).map(a => ({ id: a.id, res: a.reserva_id, area: a.ambito, level: a.nivel, note: a.nota, at: ms(a.creado) }));
     if (!ca.error) S.cartas = (ca.data || []).map(c => ({ id: c.id, name: c.nombre, data: c.datos || {}, updated: ms(c.actualizado) }));
+    // Gastos y cajas (0038). Si las tablas aún no existen, todo queda vacío.
+    const [cj, mv, cg] = await Promise.all([supabase.from("cajas").select("*").order("nombre"), supabase.from("movimientos").select("*").order("fecha", { ascending: false }), supabase.from("categorias_gasto").select("*").order("orden")]);
+    S.cajas = cj.error ? [] : cj.data.map(c => ({ id: c.id, name: c.nombre, cur: c.moneda, kind: c.tipo, owner: c.dueno, method: c.metodo || null, active: c.activa !== false, since: (c.creada || "").slice(0, 10) }));
+    S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
+      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado) }));
+    S.cats = {}; (cg.error ? [] : cg.data).filter(c => c.activa !== false).forEach(c => { S.cats[c.clave] = { name: c.nombre, parent: c.padre || null, order: c.orden }; });
     await mergePrivate(S);
     // Cotizaciones con código (0017). Aparte, por si la migración aún no se corrió.
     const qt = await supabase.from("cotizaciones").select("*").order("creada", { ascending: false }).limit(500);
@@ -218,6 +224,18 @@ const real = {
     if (rutas.length) await supabase.storage.from("comprobantes").remove(rutas).catch(() => {});
   },
   async cambiarIdioma(_S, id, idioma) { ok(await supabase.rpc("cambiar_idioma", { p_reserva: id, p_idioma: idioma })); },
+  // Gastos (0038). La foto va a facturas/<id de quien registra>/…; luego el movimiento con su ruta.
+  async registrarMovimiento(_S, p, file) {
+    const { data: { user } } = await supabase.auth.getUser();
+    const f = await shrinkImage(file);
+    const ext = f.type === "application/pdf" ? "pdf" : f.type === "image/png" ? "png" : "jpg";
+    const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+    ok(await supabase.storage.from("facturas").upload(path, f, { contentType: f.type }));
+    return ok(await supabase.rpc("registrar_movimiento", { p: { ...p, comprobante_path: path } }));
+  },
+  async crearCaja(_S, c) { return ok(await supabase.rpc("crear_caja", { p_nombre: c.nombre || "", p_moneda: c.moneda, p_tipo: c.tipo, p_dueno: c.dueno || null, p_metodo: c.metodo || null })); },
+  async crearCategoria(_S, nombre, padre) { return ok(await supabase.rpc("crear_categoria", { p_nombre: nombre, p_padre: padre || null })); },
+  async verFactura(_S, path) { const { data } = await supabase.storage.from("facturas").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async verComprobante(_S, path) { const { data } = await supabase.storage.from("comprobantes").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async fijarTotal(_S, id, total, concept) { ok(await supabase.rpc("fijar_total", { p_reserva: id, p_total: total, p_concepto: concept })); },
   // Correo con el comprobante (función enviar-comprobante en Supabase). Devuelve { ok, to } o { sinCorreo: true }.
@@ -303,14 +321,14 @@ const hoyVE = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
 // Lectura automática de un comprobante (función leer-comprobante, con Claude). Achica la foto, la manda y
 // devuelve lo que leyó: { ok, es_comprobante, metodo, moneda, monto, referencia, fecha, seguridad, nota }
 // o { error, mensaje }. Nunca lanza: si falla, el panel sigue y la persona escribe los datos a mano.
-export async function leerFotoComprobante(file) {
+export async function leerFotoComprobante(file, clase) {
   const pdf = file?.type === "application/pdf";
   if (!supabase || !(pdf || /^image\//.test(file?.type || ""))) return { error: "no_imagen" };
   if (pdf && file.size > 4.5e6) return { error: "no_leyo", mensaje: "El PDF es muy grande para leerlo" };
   try {
     const f = pdf ? file : await shrinkImage(file, 1100);
     const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(f); });
-    const { data, error } = await supabase.functions.invoke("leer-comprobante", { body: { imagen: b64, tipo: pdf ? "application/pdf" : f.type } });
+    const { data, error } = await supabase.functions.invoke("leer-comprobante", { body: { imagen: b64, tipo: pdf ? "application/pdf" : f.type, clase: clase || "pago" } });
     if (error) { let d = {}; try { d = await error.context.json(); } catch { /* sin detalle */ } return { error: d.error || "no_leyo", mensaje: d.mensaje || d.error || "" }; }
     return data || { error: "no_leyo" };
   } catch (e) { return { error: "no_leyo", mensaje: String(e?.message || e) }; }
