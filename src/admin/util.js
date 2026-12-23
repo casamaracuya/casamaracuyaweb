@@ -29,12 +29,12 @@ export const nights = r => diff(r.in, r.out);
 // jefe: a quién reporta. money: ve dinero. phone: ve teléfonos y documentos de los huéspedes.
 export const ROLES = {
   direccion: { name: "Dirección", sub: "CEO & Founder · reservas y estrategia", icon: "crown", money: true, phone: true, jefe: null,
-    tabs: ["hoy","reservas","calendario","gastos","mas"], more: ["control","huespedes","inventario","tareas","casa","cocina","pagos","tarifas","reportes","equipo"],
+    tabs: ["hoy","reservas","calendario","gastos","mas"], more: ["control","huespedes","inventario","fijos","nomina","tareas","casa","cocina","pagos","tarifas","reportes","equipo"],
     ve: "Todo: reservas, ingresos, fichas de los huéspedes, el trabajo de cada área y el semáforo de calidad de cada estadía.",
     hace: ["Supervisa todo: el historial de cada cliente y la pantalla Control","Ficha de registro de cada grupo: el titular la firma en papel y se pasa al panel","Tarifas, promociones y quién entra al panel","Revisa los informes de Calidad y los balances de Administración"],
     recibe: "Las solicitudes nuevas, cada semáforo en rojo y el informe de Calidad al final de cada estadía." },
   admin: { name: "Administración y Finanzas", sub: "Faby · contabilidad, nómina y caja chica", icon: "money", money: true, phone: true, jefe: "direccion",
-    tabs: ["hoy","reservas","pagos","gastos","mas"], more: ["calendario","huespedes","inventario","tareas","casa","cocina","tarifas","reportes","equipo"],
+    tabs: ["hoy","reservas","pagos","gastos","mas"], more: ["calendario","huespedes","inventario","fijos","nomina","tareas","casa","cocina","tarifas","reportes","equipo"],
     ve: "Todo el panel: reservas, pagos con su comprobante, ingresos, reportes y el trabajo de cada área.",
     hace: ["Aprueba o rechaza los cobros que no coinciden con su cotización","Revisa y cuadra los pagos de cada reserva","Revisa los ingresos de cada mes y temporada","Contabilidad, nómina, caja chica e inventarios (en su sistema contable)"],
     recibe: "Cada cobro que espera su aprobación y el aviso cuando una reserva apartada está por vencer sin pago." },
@@ -96,7 +96,7 @@ export const AMBITOS = {
   limpieza: { name: "Housekeeping y limpieza", who: "Zai, Odely y Yanely", check: "Habitaciones y baños impecables, camas armadas en equipo, cuidado de las antigüedades y presencia invisible." }
 };
 export const NIVEL = { verde: "Excelente", amarillo: "Detalle a corregir", rojo: "Fallo en estándar" };
-export const VIEWS = { hoy:"Hoy", solicitudes:"Solicitudes", reservas:"Reservas", calendario:"Calendario", huespedes:"Huéspedes", tareas:"Tareas", cocina:"Cocina", casa:"La casa", pagos:"Ingresos", gastos:"Gastos", inventario:"Inventario", tarifas:"Tarifas", reportes:"Reportes", equipo:"Equipo", control:"Control", mas:"Más" };
+export const VIEWS = { hoy:"Hoy", solicitudes:"Solicitudes", reservas:"Reservas", calendario:"Calendario", huespedes:"Huéspedes", tareas:"Tareas", cocina:"Cocina", casa:"La casa", pagos:"Ingresos", gastos:"Gastos", inventario:"Inventario", nomina:"Nómina", fijos:"Gastos fijos", tarifas:"Tarifas", reportes:"Reportes", equipo:"Equipo", control:"Control", mas:"Más" };
 // Áreas de las tareas, en el orden del organigrama.
 export const AREAS = { direccion:"Dirección", admin:"Administración", operaciones:"Operaciones", calidad:"Calidad", mantenimiento:"Áreas verdes", cocina:"Cocina", servicio:"Servicio", limpieza:"Housekeeping", recepcion:"Recepción" };
 export const AREAS_NUEVAS = Object.keys(AREAS);

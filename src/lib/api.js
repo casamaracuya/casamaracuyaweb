@@ -145,13 +145,20 @@ const real = {
     const [cj, mv, cg] = await Promise.all([supabase.from("cajas").select("*").order("nombre"), supabase.from("movimientos").select("*").order("fecha", { ascending: false }), supabase.from("categorias_gasto").select("*").order("orden")]);
     S.cajas = cj.error ? [] : cj.data.map(c => ({ id: c.id, name: c.nombre, cur: c.moneda, kind: c.tipo, owner: c.dueno, method: c.metodo || null, active: c.activa !== false, since: (c.creada || "").slice(0, 10) }));
     S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
-      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado) }));
+      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null }));
     S.cats = {}; (cg.error ? [] : cg.data).filter(c => c.activa !== false).forEach(c => { S.cats[c.clave] = { name: c.nombre, parent: c.padre || null, order: c.orden }; });
     // Inventario por área (0039). Si las tablas aún no existen, queda vacío.
     const desde = new Date(Date.now() - 120 * 864e5).toISOString();
     const [ii, im] = await Promise.all([supabase.from("inventario_items").select("*").eq("activo", true).order("nombre"), supabase.from("inventario_movs").select("*").gte("creado", desde).order("creado", { ascending: false }).limit(800)]);
     S.inv = ii.error ? [] : ii.data.map(i => ({ id: i.id, area: i.area, name: i.nombre, kind: i.tipo, unit: i.unidad, qty: +i.cantidad, min: i.minimo != null ? +i.minimo : null, ideal: i.ideal != null ? +i.ideal : null, cost: i.costo_unidad != null ? +i.costo_unidad : null }));
     S.invMovs = im.error ? [] : im.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, before: +m.cantidad_antes, note: m.nota || "", photo: m.foto_path, res: m.reserva_id, mov: m.movimiento_id, cost: m.costo_unidad != null ? +m.costo_unidad : null, by: m.creado_por, at: ms(m.creado) }));
+    // Nómina y gastos fijos (0040). La nómina solo llega a Dirección y Administración.
+    const [np, nl, nq, gf] = await Promise.all([supabase.from("nomina_personas").select("*").order("nombre"), supabase.from("nomina_prestamos").select("*").order("creado"),
+      supabase.from("nomina_pagos").select("*").order("periodo_desde", { ascending: false }).limit(500), supabase.from("gastos_fijos").select("*").eq("activo", true).order("dia_mes")]);
+    S.nom = { people: np.error ? [] : np.data.map(x => ({ id: x.id, perfil: x.perfil_id, name: x.nombre, job: x.cargo, salary: +x.sueldo_usd, freq: x.frecuencia, since: x.desde, active: x.activo })),
+      loans: nl.error ? [] : nl.data.map(x => ({ id: x.id, person: x.persona_id, kind: x.tipo, amount: +x.monto, fee: +x.cuota, left: +x.saldo, note: x.nota, at: ms(x.creado) })),
+      pays: nq.error ? [] : nq.data.map(x => ({ id: x.id, person: x.persona_id, from: x.periodo_desde, to: x.periodo_hasta, salary: +x.sueldo, cuts: x.descuentos || [], adj: +x.ajuste, why: x.motivo, net: +x.neto_usd, mov: x.movimiento_id, at: ms(x.creado) })) };
+    S.fijos = gf.error ? [] : gf.data.map(x => ({ id: x.id, name: x.nombre, cat: x.categoria, approx: x.monto_aprox != null ? +x.monto_aprox : null, cur: x.moneda, day: x.dia_mes, resp: x.responsable }));
     await mergePrivate(S);
     // Cotizaciones con código (0017). Aparte, por si la migración aún no se corrió.
     const qt = await supabase.from("cotizaciones").select("*").order("creada", { ascending: false }).limit(500);
@@ -259,6 +266,12 @@ const real = {
     ok(await supabase.storage.from("facturas").upload(path, f, { contentType: f.type }));
     return ok(await supabase.rpc("registrar_compra", { p: { ...p, comprobante_path: path } }));
   },
+  // Nómina y gastos fijos (0040). La foto va a facturas/<id>/… como en Gastos.
+  async guardarPersona(_S, p) { return ok(await supabase.rpc("guardar_persona", { p })); },
+  async darPrestamo(_S, p, file) { return ok(await supabase.rpc("dar_prestamo", { p: { ...p, comprobante_path: await subirFactura(file) } })); },
+  async pagarNomina(_S, p, file) { return ok(await supabase.rpc("pagar_nomina", { p: { ...p, comprobante_path: await subirFactura(file) } })); },
+  async guardarGastoFijo(_S, p) { return ok(await supabase.rpc("guardar_gasto_fijo", { p })); },
+  async pagarGastoFijo(_S, p, file) { return ok(await supabase.rpc("pagar_gasto_fijo", { p: { ...p, comprobante_path: await subirFactura(file) } })); },
   async verComprobante(_S, path) { const { data } = await supabase.storage.from("comprobantes").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async fijarTotal(_S, id, total, concept) { ok(await supabase.rpc("fijar_total", { p_reserva: id, p_total: total, p_concepto: concept })); },
   // Correo con el comprobante (función enviar-comprobante en Supabase). Devuelve { ok, to } o { sinCorreo: true }.
@@ -344,6 +357,15 @@ const hoyVE = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
 // Lectura automática de un comprobante (función leer-comprobante, con Claude). Achica la foto, la manda y
 // devuelve lo que leyó: { ok, es_comprobante, metodo, moneda, monto, referencia, fecha, seguridad, nota }
 // o { error, mensaje }. Nunca lanza: si falla, el panel sigue y la persona escribe los datos a mano.
+// Sube una foto o PDF a facturas/<id de quien registra>/… y devuelve la ruta.
+async function subirFactura(file) {
+  const { data: { user } } = await supabase.auth.getUser();
+  const f = await shrinkImage(file);
+  const ext = f.type === "application/pdf" ? "pdf" : f.type === "image/png" ? "png" : "jpg";
+  const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+  ok(await supabase.storage.from("facturas").upload(path, f, { contentType: f.type }));
+  return path;
+}
 export async function leerFotoComprobante(file, clase) {
   const pdf = file?.type === "application/pdf";
   if (!supabase || !(pdf || /^image\//.test(file?.type || ""))) return { error: "no_imagen" };

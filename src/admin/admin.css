@@ -849,3 +849,12 @@ button.row:active,a.row:active{background:var(--fill)}
 .iv-buy select.field-in{appearance:none;background:none;border:0;text-align:right;font:inherit;color:var(--ink)}
 .field-in.money.iv-num{flex:1 1 auto;min-width:0;max-width:none;width:auto;text-align:right}
 .iv-quitar{justify-content:flex-end;min-height:44px}.iv-quitar button{border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--ink2);padding:0}
+/* Nómina y gastos fijos (spec nomina) */
+.nm-who{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;display:grid;gap:2px;min-width:0}
+.nm-led{padding:6px 20px}
+.nm-led dt small{display:block;font-size:12px;font-weight:600;opacity:.8}
+.nm-cut{display:inline-flex;align-items:baseline;gap:2px}
+.nm-cut input{width:7ch;border:0;border-bottom:1px solid var(--line2);background:none;font:inherit;text-align:right;color:var(--ink);padding:2px 0}
+.nm-led .tot dd small{font-weight:600;color:var(--ink2)}
+.nm-urge b{color:#7A5A1E}
+@media (max-width:640px){.nm-fijo{flex-wrap:wrap}.nm-fijo .gx-btns{width:100%}.nm-fijo .gx-btns .btn{width:100%}}

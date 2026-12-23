@@ -80,7 +80,9 @@ function Panel() {
 }
 
 function Shell({ S, role, setRole, me, setMe, reload }) {
-  const R = ROLES[role];
+  // Quien tiene un gasto fijo a su cargo (0040) ve «Gastos fijos» aunque su rol no lo traiga.
+  const R0 = ROLES[role];
+  const R = !R0.more.includes("fijos") && (S.fijos || []).some(f => f.resp === me?.id) ? { ...R0, more: [...R0.more, "fijos"] } : R0;
   const nav = useNavigate();
   const params = useParams();
   const allowed = [...R.tabs, ...R.more];

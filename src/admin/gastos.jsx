@@ -8,7 +8,7 @@ import { QueCompraste, filasCompra } from "./inventario.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
-const TIPO = { gasto: "Gasto", asignacion: "Asignación", devolucion: "Devolución", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", ajuste: "Ajuste" };
+const TIPO = { gasto: "Gasto", asignacion: "Asignación", devolucion: "Devolución", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", ajuste: "Ajuste", prestamo: "Préstamo o adelanto" };
 const FILTROS = [["todo", "Todo"], ["gasto", "Gastos"], ["asignacion", "Asignaciones"], ["devolucion", "Devoluciones"], ["inyeccion", "Aportes"], ["cambio", "Cambios"]];
 const METODOS_CASA = ["Zelle", "Binance (USDT)", "Pago móvil", "Efectivo"];
 const enMon = (cur, v) => cur === "VES" ? bs(v) : money(v);
@@ -101,15 +101,17 @@ export function Gastos() {
 }
 
 // Anotar gasto · Asignar · Aporte · Cambio · Devolver.
-export function GastoSheet({ tipo = "gasto", para }) {
+export function GastoSheet({ tipo = "gasto", para, fijo }) {
   const { S, role, me, act, closeSheet } = useMC();
   const jefe = ["direccion", "admin"].includes(role);
   const sal = saldos(S), activas = (S.cajas || []).filter(c => c.active);
   const casa = activas.filter(c => c.kind === "casa");
   const delEquipo = activas.filter(c => c.kind === "empleado" && (jefe || c.owner === me?.id));
-  const [cur, setCur] = useState(() => (tipo === "gasto" && !jefe && !delEquipo.some(c => c.cur === "USD")) ? "VES" : "USD");
-  const [amt, setAmt] = useState(""), [amt2, setAmt2] = useState("");
-  const [concept, setConcept] = useState(""), [cat, setCat] = useState(""), [sub, setSub] = useState("");
+  // 0040: pagar un gasto fijo llega con todo lleno (nombre, categoría, moneda y monto aproximado).
+  const gf = fijo && (S.fijos || []).find(f => f.id === fijo);
+  const [cur, setCur] = useState(() => gf ? gf.cur : (tipo === "gasto" && !jefe && !delEquipo.some(c => c.cur === "USD")) ? "VES" : "USD");
+  const [amt, setAmt] = useState(gf?.approx ? String(gf.approx) : ""), [amt2, setAmt2] = useState("");
+  const [concept, setConcept] = useState(gf?.name || ""), [cat, setCat] = useState(gf ? (S.cats?.[gf.cat]?.parent || gf.cat) : ""), [sub, setSub] = useState(gf && S.cats?.[gf.cat]?.parent ? gf.cat : "");
   const [fecha, setFecha] = useState(TODAY);
   const [origen, setOrigen] = useState(""), [destino, setDestino] = useState(para ? (delEquipo.find(c => c.owner === para && c.cur === "USD")?.id || "") : "");
   const [foto, setFoto] = useState(null), [lect, setLect] = useState(null);
@@ -125,7 +127,7 @@ export function GastoSheet({ tipo = "gasto", para }) {
   const curDest = tipo === "cambio" ? (cur === "USD" ? "VES" : "USD") : cur;
   const cats = Object.entries(S.cats || {}).filter(([, c]) => !c.parent), subs = Object.entries(S.cats || {}).filter(([, c]) => c.parent && c.parent === cat);
   const persona = para && S.team.find(t => t.id === para);
-  const titulo = { gasto: "¿Cuánto se gastó?", asignacion: persona ? `¿Cuánto le asignas a ${persona.name}?` : "¿Cuánto vas a asignar?", inyeccion: "¿Cuánto aportas a la casa?", cambio: "¿Cuánto vas a cambiar?", devolucion: "¿Cuánto devuelves a la casa?" }[tipo];
+  const titulo = gf ? `¿Cuánto se pagó de ${gf.name}?` : { gasto: "¿Cuánto se gastó?", asignacion: persona ? `¿Cuánto le asignas a ${persona.name}?` : "¿Cuánto vas a asignar?", inyeccion: "¿Cuánto aportas a la casa?", cambio: "¿Cuánto vas a cambiar?", devolucion: "¿Cuánto devuelves a la casa?" }[tipo];
   const eq = cur === "VES" ? (tasa && n ? `≈ ${money(n / tasa)} a la tasa BCV del dólar de hoy` : "") : (tasa && n ? `≈ ${bs(n * tasa)}` : "");
 
   const pick = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setFoto(f); setLect(null);
@@ -159,7 +161,7 @@ export function GastoSheet({ tipo = "gasto", para }) {
     const p = { tipo, fecha, monto: n, concepto: concept.trim(), caja_origen: tipo === "inyeccion" ? null : origen, caja_destino: tipo === "gasto" ? null : destino,
       categoria: tipo === "gasto" ? (sub || cat) : null, monto_destino: tipo === "cambio" ? n2 : null, tasa: tipo === "cambio" ? (cur === "USD" ? n2 / n : n / n2) : null, verificacion: verif?.nota || "" };
     const items = tipo === "gasto" ? filasCompra(compra) : [];
-    const e2 = await act(a => items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto), { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
+    const e2 = await act(a => gf ? a.pagarGastoFijo({ ...p, gasto_fijo_id: gf.id, mes: fecha.slice(0, 7) }, foto) : items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto), { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
 
   const cajaBtn = (c, on, set) => <button key={c.id} type="button" className="gx-caja press" aria-pressed={on === c.id} onClick={() => set(c.id)}>
@@ -186,7 +188,7 @@ export function GastoSheet({ tipo = "gasto", para }) {
       <Chips value={cat} onChange={v => { setCat(v); setSub(""); }} label="Categoría" options={cats.map(([k, c]) => [k, c.name])} />
       {subs.length > 0 && <div style={{ marginTop: 8 }}><Chips value={sub} onChange={setSub} label="Subcategoría" options={[["", "General"], ...subs.map(([k, c]) => [k, c.name])]} /></div>}</section>}
 
-    {tipo === "gasto" && <QueCompraste rows={compra} setRows={setCompra} cur={cur} />}
+    {tipo === "gasto" && !gf && <QueCompraste rows={compra} setRows={setCompra} cur={cur} />}
 
     {tipo !== "inyeccion" && <section className="sec"><div className="sec-h">Sale de</div>
       {origenes.length ? <div className="gx-cajas">{origenes.map(c => cajaBtn(c, origen, setOrigen))}</div>
