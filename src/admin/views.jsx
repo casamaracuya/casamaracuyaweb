@@ -1,6 +1,7 @@
 import { CotizarBs } from "./bs.jsx";
 import HoyDireccion from "./hoydir.jsx";
 import { Gastos } from "./gastos.jsx";
+import { Inventario, areasDe, porAcabarse, AREAS_INV } from "./inventario.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
@@ -103,6 +104,12 @@ export function Hoy() {
       [{ n: g.name, b: g.birthday }, ...(g.companions || []).map(c => ({ n: `${c.name} (de ${g.name.split(" ")[0]})`, b: c.birthday }))].forEach(p => { const nb = p.b && nextBirthday(p.b);
         if (nb && nb.days <= 14) al.push({ i: "gift", c: "var(--sol)", k: "var(--alga)", t: `Cumpleaños de ${p.n} ${nb.label}`, s: "Un mensaje por WhatsApp les hace sentir en casa", on: () => openSheet("guest", { id }) }); }); });
   }
+  // Inventario (0039): lo que se está acabando en tu área; a Dirección, los faltantes y daños de la semana.
+  if (AREAS_INV[role]) { const b = porAcabarse(S, [role]);
+    if (b.length) al.push({ i: "cart", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${b.length === 1 ? "1 cosa se está acabando" : `${b.length} cosas se están acabando`} en tu inventario`, s: b.slice(0, 3).map(i => i.name).join(", "), to: "inventario" }); }
+  if (see(["direccion","admin"])) { const sem = Date.now() - 7 * 864e5;
+    (S.invMovs || []).filter(m => ["perdida","dano"].includes(m.type) && m.at >= sem).slice(0, 5).forEach(m => { const it = (S.inv || []).find(i => i.id === m.item); if (!it) return;
+      al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `${m.type === "dano" ? "Dañado" : "Falta"}: ${Math.abs(m.qty).toLocaleString("es-VE")} ${it.name}`, s: `${AREAS_INV[it.area]}${m.note ? ` · ${m.note}` : ""}`, to: "inventario" }); }); }
   // Tareas sin dueño en tu área.
   if (!["direccion","recepcion"].includes(role)) { const free = S.tasks.filter(t => t.area === role && !t.done && !t.who && t.due <= TODAY).length;
     if (free) al.push({ i: "tareas", c: "var(--arena)", k: "var(--alga)", t: `${free} ${free === 1 ? "tarea sin asignar" : "tareas sin asignar"} en tu área`, s: "Tómala para que el equipo sepa que la tienes", to: "tareas" }); }
@@ -677,4 +684,4 @@ export function Control() {
   </>;
 }
 
-export const VIEW_CMP = { gastos: Gastos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };
+export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };

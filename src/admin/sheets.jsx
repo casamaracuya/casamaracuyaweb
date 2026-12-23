@@ -1,4 +1,5 @@
 import { GastoSheet, CajaSheet, CategoriaSheet, MovSheet } from "./gastos.jsx";
+import { ItemSheet, NuevoItemSheet } from "./inventario.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
@@ -805,5 +806,6 @@ export const SHEETS = {
   role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet],
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],
   gasto: [p => ({ asignacion: "Asignar dinero", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", devolucion: "Devolver a la casa" })[p.tipo] || "Anotar gasto", GastoSheet],
-  caja: [p => p.tipo === "empleado" ? "Nueva caja del equipo" : "Nueva cuenta de la casa", CajaSheet], categoria: ["Nueva categoría", CategoriaSheet], mov: ["Movimiento", MovSheet]
+  caja: [p => p.tipo === "empleado" ? "Nueva caja del equipo" : "Nueva cuenta de la casa", CajaSheet], categoria: ["Nueva categoría", CategoriaSheet], mov: ["Movimiento", MovSheet],
+  item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet]
 };

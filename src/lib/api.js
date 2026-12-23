@@ -147,6 +147,11 @@ const real = {
     S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
       rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado) }));
     S.cats = {}; (cg.error ? [] : cg.data).filter(c => c.activa !== false).forEach(c => { S.cats[c.clave] = { name: c.nombre, parent: c.padre || null, order: c.orden }; });
+    // Inventario por área (0039). Si las tablas aún no existen, queda vacío.
+    const desde = new Date(Date.now() - 120 * 864e5).toISOString();
+    const [ii, im] = await Promise.all([supabase.from("inventario_items").select("*").eq("activo", true).order("nombre"), supabase.from("inventario_movs").select("*").gte("creado", desde).order("creado", { ascending: false }).limit(800)]);
+    S.inv = ii.error ? [] : ii.data.map(i => ({ id: i.id, area: i.area, name: i.nombre, kind: i.tipo, unit: i.unidad, qty: +i.cantidad, min: i.minimo != null ? +i.minimo : null, ideal: i.ideal != null ? +i.ideal : null, cost: i.costo_unidad != null ? +i.costo_unidad : null }));
+    S.invMovs = im.error ? [] : im.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, before: +m.cantidad_antes, note: m.nota || "", photo: m.foto_path, res: m.reserva_id, mov: m.movimiento_id, cost: m.costo_unidad != null ? +m.costo_unidad : null, by: m.creado_por, at: ms(m.creado) }));
     await mergePrivate(S);
     // Cotizaciones con código (0017). Aparte, por si la migración aún no se corrió.
     const qt = await supabase.from("cotizaciones").select("*").order("creada", { ascending: false }).limit(500);
@@ -236,6 +241,24 @@ const real = {
   async crearCaja(_S, c) { return ok(await supabase.rpc("crear_caja", { p_nombre: c.nombre || "", p_moneda: c.moneda, p_tipo: c.tipo, p_dueno: c.dueno || null, p_metodo: c.metodo || null })); },
   async crearCategoria(_S, nombre, padre) { return ok(await supabase.rpc("crear_categoria", { p_nombre: nombre, p_padre: padre || null })); },
   async verFactura(_S, path) { const { data } = await supabase.storage.from("facturas").createSignedUrl(path, 600); return data?.signedUrl || null; },
+  // Inventario (0039).
+  async crearItem(_S, p) { return ok(await supabase.rpc("crear_item", { p })); },
+  async editarItem(_S, p) { ok(await supabase.rpc("editar_item", { p })); },
+  async registrarInventario(_S, p, file) {
+    let foto_path = null;
+    if (file) { const { data: { user } } = await supabase.auth.getUser(); const f = await shrinkImage(file); foto_path = `${user.id}/${crypto.randomUUID()}.jpg`;
+      ok(await supabase.storage.from("facturas").upload(foto_path, f, { contentType: f.type })); }
+    return ok(await supabase.rpc("registrar_inventario", { p: { ...p, foto_path } }));
+  },
+  // Gasto + lo comprado al inventario, en un solo paso.
+  async registrarCompra(_S, p, file) {
+    const { data: { user } } = await supabase.auth.getUser();
+    const f = await shrinkImage(file);
+    const ext = f.type === "application/pdf" ? "pdf" : f.type === "image/png" ? "png" : "jpg";
+    const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+    ok(await supabase.storage.from("facturas").upload(path, f, { contentType: f.type }));
+    return ok(await supabase.rpc("registrar_compra", { p: { ...p, comprobante_path: path } }));
+  },
   async verComprobante(_S, path) { const { data } = await supabase.storage.from("comprobantes").createSignedUrl(path, 600); return data?.signedUrl || null; },
   async fijarTotal(_S, id, total, concept) { ok(await supabase.rpc("fijar_total", { p_reserva: id, p_total: total, p_concepto: concept })); },
   // Correo con el comprobante (función enviar-comprobante en Supabase). Devuelve { ok, to } o { sinCorreo: true }.
