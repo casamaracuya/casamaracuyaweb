@@ -8,7 +8,7 @@ import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, S
 import { findGuest } from "../lib/api.js";
 import { REVIEW_URL } from "../lib/contacto.js";
 import { OPCIONES } from "../site/ficha-data.js";
-import { BudgetSheet , ReporteSheet } from "./docs.jsx";
+import { BudgetSheet , ReporteSheet, ReciboSheet } from "./docs.jsx";
 import RangoFechas from "../lib/RangoFechas.jsx";
 import Telefono from "../lib/Telefono.jsx";
 import { FechasSheet, DevolucionSheet } from "./fechas.jsx";
@@ -808,6 +808,6 @@ export const SHEETS = {
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],
   gasto: [(p, S) => p.fijo ? `Pagar ${(S.fijos || []).find(f => f.id === p.fijo)?.name || "gasto fijo"}` : ({ asignacion: "Asignar dinero", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", devolucion: "Devolver a la casa" })[p.tipo] || "Anotar gasto", GastoSheet],
   caja: [p => p.tipo === "empleado" ? "Nueva caja del equipo" : "Nueva cuenta de la casa", CajaSheet], categoria: ["Nueva categoría", CategoriaSheet], mov: ["Movimiento", MovSheet],
-  reporte: ["Reporte del mes", ReporteSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
+  reporte: ["Reporte del mes", ReporteSheet], recibo: ["Recibo de pago", ReciboSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
   persona: [p => p.id ? "Persona" : "Agregar a la nómina", PersonaSheet], prestamo: ["Préstamo o adelanto", PrestamoSheet], pagoNom: ["Pagar sueldo", PagoNominaSheet], fijo: [p => p.id ? "Gasto fijo" : "Nuevo gasto fijo", FijoSheet]
 };

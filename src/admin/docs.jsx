@@ -811,3 +811,68 @@ export function ReporteSheet() {
     <p className="sec-f">En el teléfono se abre Compartir para mandarlo por WhatsApp. Es de uso interno: lleva ganancias y nómina.</p>
   </div>;
 }
+
+/* =================== Recibo de pago de nómina =================== */
+// Una hoja por pago: período, sueldo, descuentos, ajuste y neto, con lo que queda debiendo y la firma.
+export function reciboSpec(r) {
+  const fila = (t, v, cls = "") => <div className={`dz-calc ${cls}`}><span>{t}</span><span className="n">{v}</span></div>;
+  const blocks = [
+    { key: "who", gap: 56, el: <section className="dz-who">
+      <div><div className="dz-eyebrow">Pagado a</div><div className="name">{r.nombre}</div>{r.cargo && <small className="rp-sub">{r.cargo}</small>}</div>
+      <div className="dz-boxes">
+        <div><div className="dz-eyebrow">Período</div><b>{r.periodo}</b><small>{r.frecuencia}</small></div>
+        <div><div className="dz-eyebrow">Pagado el</div><b>{r.fecha}</b><small>{r.cuenta}</small></div>
+      </div></section> },
+    { key: "dh", gap: 30, keep: true, el: <div className="dz-sec"><h2>Detalle <em>del pago</em></h2><span className="rule" /></div> },
+    { key: "det", gap: 14, el: <div className="rc-det">
+      {fila("Sueldo del período", `$ ${fmtN(r.sueldo)}`)}
+      {r.descuentos.map((d, i) => <div key={i}>{fila(<>{d.tipo === "adelanto" ? "Descuento de adelanto" : "Cuota de préstamo"}{d.queda != null && <small> · queda debiendo $ {fmtN(d.queda)}</small>}</>, `− $ ${fmtN(d.monto)}`)}</div>)}
+      {r.ajuste ? fila(<>{r.ajuste > 0 ? "Bono" : "Descuento"}{r.motivo && <small> · {r.motivo}</small>}</>, `${r.ajuste > 0 ? "+" : "−"} $ ${fmtN(Math.abs(r.ajuste))}`) : null}
+      {fila("Neto pagado", `$ ${fmtN(r.neto)}`, "tot")}
+      {r.bs && <p className="dz-calc-sub" style={{ marginTop: 8 }}>Pagado en bolívares: Bs. {fmtBs(r.bs.monto)} a Bs. {r.bs.tasa.toLocaleString("es-VE", { maximumFractionDigits: 2 })} por dólar (tasa BCV del día).</p>}
+    </div> },
+    { key: "firma", gap: 70, el: <div className="rc-firmas"><div><span className="rule" /><small>Recibí conforme · {r.nombre}</small></div><div><span className="rule" /><small>Por Casa Maracuyá</small></div></div> },
+  ];
+  const shell = (p, total, children) => <div className="dz rp" key={p}>
+    <Frame /><Horizon />
+    <header className="dz-bhead">
+      <img src="/logo/logo-dorado.svg" alt="Maracuyá · Relaxing Getaway" />
+      <div className="r"><div className="dz-eyebrow">Recibo de pago · nómina</div><h1>Re<em>cibo</em></h1><div className="issued">Emitido el {longDate(TODAY)}</div></div>
+    </header>
+    <div className="dz-fill" data-fit>{children}</div>
+    <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Adícora, Falcón · Recibo de nómina{hoja(p, total)}</p></footer>
+  </div>;
+  return { shell, blocks, cls: "rp" };
+}
+export function ReciboSheet({ id }) {
+  useDocFonts();
+  const { S, toast } = useMC();
+  const holder = useRef();
+  const x = (S.nom?.pays || []).find(p => p.id === id);
+  const per = x && (S.nom?.people || []).find(p => p.id === x.person);
+  const mov = x && (S.movs || []).find(m => m.id === x.mov);
+  const caja = mov && (S.cajas || []).find(c => c.id === mov.from);
+  const r = x ? {
+    nombre: per?.name || "—", cargo: per?.job || "",
+    periodo: `${parse(x.from).getDate()} ${MES[parse(x.from).getMonth()].toLowerCase()} – ${parse(x.to).getDate()} ${MES[parse(x.to).getMonth()].toLowerCase()} ${parse(x.to).getFullYear()}`,
+    frecuencia: { quincenal: "Quincenal", mensual: "Mensual", semanal: "Semanal" }[per?.freq] || "",
+    fecha: mov ? fdate(mov.date) : fdate(new Date(x.at).toISOString().slice(0, 10)),
+    cuenta: caja ? (caja.kind === "casa" ? caja.name : "Caja") : "",
+    sueldo: x.salary, ajuste: x.adj, motivo: x.why, neto: x.net,
+    descuentos: (x.cuts || []).filter(d => +d.monto > 0).map(d => {
+      // Lo que quedó debiendo justo después de este pago: saldo de hoy + lo descontado en pagos posteriores.
+      const l = (S.nom?.loans || []).find(l => l.id === d.prestamo_id);
+      const luego = (S.nom?.pays || []).filter(o => o.person === x.person && o.at > x.at).flatMap(o => o.cuts || []).filter(c => c.prestamo_id === d.prestamo_id).reduce((s, c) => s + +c.monto, 0);
+      return { tipo: d.tipo, monto: +d.monto, queda: l ? l.left + luego : null };
+    }),
+    bs: caja?.cur === "VES" && mov ? { monto: mov.amount, tasa: mov.rate || mov.amount / x.net } : null,
+  } : null;
+  const P = usePaged(r ? reciboSpec(r) : { shell: () => null, blocks: [] });
+  if (!r) return <p className="sec-f">Este pago ya no está.</p>;
+  const download = () => printDoc(holder.current, `Recibo ${r.nombre} - ${r.periodo}`, toast).catch(e => { console.error("PDF", e); toast("No se pudo armar el PDF. Inténtalo de nuevo."); });
+  return <div className="form">
+    <Sheets P={P} holder={holder} overMsg="Algo no cupo en la hoja." />
+    <div className="btns"><button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar recibo</button></div>
+    <p className="sec-f">En el teléfono se abre Compartir para mandárselo por WhatsApp.</p>
+  </div>;
+}
