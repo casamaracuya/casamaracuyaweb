@@ -932,3 +932,28 @@ footer .legal .dot{color:var(--accent);margin:0 .35em}
 .field .rf{--rf-tinta:var(--ink);--rf-fondo:var(--bg);--rf-linea:var(--line);--rf-acento:var(--verde-tabla);--rf-sobre:var(--arena-seca);--rf-suave:color-mix(in srgb,var(--green) 18%,transparent)}
 :root[data-mode="dark"] .field .rf{--rf-acento:var(--arena-adicora);--rf-sobre:var(--alga)}
 .field .rf-campo{border-radius:14px;font-family:var(--f-body)}
+/* Tu menú (Mi reserva, menú de la estadía parte 3) */
+.tm{margin-bottom:12px;background:var(--bg)!important;box-shadow:none!important;border:1px solid var(--line)}
+.tm-title{font:500 1.7rem/1.1 var(--f-display)!important;margin:0 0 .3em!important}
+.tm-title em{color:var(--hero-em, var(--green))}
+.tm-day h4{display:flex;align-items:center;gap:12px;font:500 1.15rem/1.2 var(--f-display);margin:18px 0 6px;color:var(--ink)}
+.tm-day h4::after{content:"";flex:1;border-top:1px solid var(--line)}
+.tm-it{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tm-it:last-child{border-bottom:0}
+.tm-c{font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding-top:4px}
+.tm-p{font:500 1.05rem/1.3 var(--f-display);color:var(--ink)}
+.tm-d{font-size:.86rem;color:var(--ink-soft);margin-top:2px}
+.tm-al{display:inline-block;font-size:.76rem;font-weight:600;background:var(--band);color:var(--ink);border-radius:8px;padding:2px 8px;margin-top:5px}
+.tm-ok{font-size:.86rem;font-weight:600;color:var(--green)}
+.tm-open{background:var(--surface);border:1.5px solid var(--accent);border-radius:16px;padding:14px 16px;margin:8px 0}
+.tm-oh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:4px}
+.tm-oh b{font-weight:700}.tm-oh small{font-size:.84rem;font-weight:600;color:var(--muted)}
+.tm-op{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.tm-ct{display:flex;align-items:center;gap:10px;flex:none}
+.tm-ct button{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--ink);font-size:1.2rem;line-height:1;cursor:pointer;padding:0}
+.tm-ct button:disabled{opacity:.35;cursor:default}
+.tm-ct span{min-width:18px;text-align:center;font-weight:800}
+.tm-tot{font-size:.88rem;font-weight:600;color:var(--muted);margin:8px 0 0!important}.tm-tot.ok{color:var(--green)}
+.tm-msg{min-height:1.2em;margin:4px 0 10px!important;font-size:.9rem}
+.tm-err{color:#a33b2b;font-weight:600}
+.tm-open .btn{width:100%}
