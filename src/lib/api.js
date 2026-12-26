@@ -131,6 +131,12 @@ const real = {
     S.reservas.forEach(r => { r.paid = paid[r.id] || 0; });
     S.shopping = (co.data || []).map(c => ({ id: c.id, text: c.texto, done: c.hecho }));
     (me.data || []).forEach(m => S.menus[m.reserva_id] = m.texto);
+    // Menú de la estadía (0041): estado de cada menú, recetario, reglas por día y plan.
+    S.menuSt = {}; (me.data || []).forEach(m => { if (m.estado) S.menuSt[m.reserva_id] = { state: m.estado, note: m.nota_direccion || "", sentAt: ms(m.enviado_en), by: m.aprobado_por, at: ms(m.aprobado_en) }; });
+    const [rc, mr, mp] = await Promise.all([supabase.from("recetas").select("*").order("nombre"), supabase.from("menu_reglas").select("*"), supabase.from("menu_plan").select("*")]);
+    S.recetas = rc.error ? null : rc.data.map(r => ({ id: r.id, name: r.nombre, desc: r.descripcion || "", meal: r.comida, alerg: r.alergenos || [], ing: r.ingredientes || [], active: r.activa }));
+    S.menuRules = {}; (mr.error ? [] : mr.data).forEach(x => { (S.menuRules[x.plan] ||= {})[x.dia] = x.comidas || []; });
+    S.menuPlan = {}; (mp.error ? [] : mp.data).forEach(x => { (S.menuPlan[x.reserva_id] ||= {})[`${x.fecha}|${x.comida}`] = { receta: x.receta_id, note: x.nota || "" }; });
     (tf.data || []).forEach(t => S.rates[t.clave] = t.monto == null ? "" : String(t.monto));
     // 0035: la tasa BCV del euro más reciente. Si no es de hoy, se le pide al BCV (función tasa-bcv) sin esperar.
     const tz = await supabase.from("tasas").select("fecha,eur,usd,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
@@ -188,7 +194,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -249,6 +255,13 @@ const real = {
   async crearCategoria(_S, nombre, padre) { return ok(await supabase.rpc("crear_categoria", { p_nombre: nombre, p_padre: padre || null })); },
   async verFactura(_S, path) { const { data } = await supabase.storage.from("facturas").createSignedUrl(path, 600); return data?.signedUrl || null; },
   // Inventario (0039).
+  // Menú de la estadía (0041)
+  async guardarReceta(_S, p) { return ok(await supabase.rpc("guardar_receta", { p })); },
+  async guardarReglaMenu(_S, plan, dia, comidas) { ok(await supabase.rpc("guardar_regla_menu", { p_plan: plan, p_dia: dia, p_comidas: comidas })); },
+  async ponerPlato(_S, p) { ok(await supabase.rpc("poner_plato", { p })); },
+  async enviarMenu(_S, id) { ok(await supabase.rpc("enviar_menu", { p_reserva: id })); },
+  async aprobarMenu(_S, id) { ok(await supabase.rpc("aprobar_menu", { p_reserva: id })); },
+  async devolverMenu(_S, id, nota) { ok(await supabase.rpc("devolver_menu", { p_reserva: id, p_nota: nota })); },
   async crearItem(_S, p) { return ok(await supabase.rpc("crear_item", { p })); },
   async editarItem(_S, p) { ok(await supabase.rpc("editar_item", { p })); },
   async registrarInventario(_S, p, file) {
