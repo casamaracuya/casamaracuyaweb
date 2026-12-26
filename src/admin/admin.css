@@ -881,9 +881,18 @@ button.row:active,a.row:active{background:var(--fill)}
 .me-cell:focus-visible{outline:2px solid var(--alga,#2E2E24);outline-offset:2px}
 .me-pick .row.bad .t{color:var(--danger)}
 .me-ch{display:block;font-size:12px;font-weight:700;color:var(--danger);margin-top:2px}
-.me-ing .row{display:grid;grid-template-columns:1fr 72px 96px auto;gap:6px;align-items:center}
 .me-reg .row{flex-wrap:wrap;gap:6px}
 .me-regc{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-@media (max-width:420px){.me-day{grid-template-columns:1fr}.me-dl{padding-top:0}.me-ing .row{grid-template-columns:1fr 64px 84px auto}}
+@media (max-width:420px){.me-day{grid-template-columns:1fr}.me-dl{padding-top:0}}
 .me-ing .field-in{width:100%;min-width:0;text-align:left}
 .me-ing .field-in.money{text-align:right}
+.me-cell.done{border-style:solid;border-color:var(--good,#5f7a4a);background:var(--good-bg,#eef3e6)}
+.me-cell em.ok{display:inline-flex;align-items:center;gap:4px;color:var(--good,#5f7a4a)}
+.me-unit{font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.me-sq{display:flex;align-items:center;gap:6px;margin-left:auto}
+.me-sq .field-in{width:84px}
+.me-ing .row{display:grid;gap:6px 8px;align-items:center;grid-template-columns:1fr 72px 92px 44px}
+.me-ing .row.lk{grid-template-areas:"s s s s" ". q u x"}
+.me-ing .row.nl{grid-template-areas:"s s s s" "n q u x"}
+.me-ing .row.nl.ni{grid-template-areas:"n q u x"}
+.me-ing .s{grid-area:s}.me-ing .n{grid-area:n}.me-ing .q{grid-area:q}.me-ing .u{grid-area:u}.me-ing .x{grid-area:x;padding:8px;min-width:0;justify-self:end}

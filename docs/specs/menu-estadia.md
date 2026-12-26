@@ -80,3 +80,34 @@ Hoy, en Cocina → Fichas, cada reserva tiene una caja de texto libre llamada «
 - Las comidas del día de llegada y de salida las decide Dirección (por eso existen las reglas editables).
 - Van desayuno, almuerzo, cena y postre. Snacks y cava quedan fuera del plan diario.
 - El recetario arranca con los platos de la carta de desayunos, sin ingredientes.
+
+---
+
+# Parte 2: compras e inventario (migración 0042_menu_compras.sql)
+
+## Decisiones de Daniel
+- Cuando el menú queda aprobado, lo que falta **va solo a Compras**.
+- Lo usado sale del inventario cuando **Cocina toca «Servido»**, y puede corregir las cantidades.
+- Cada ingrediente **se elige de la lista** del inventario de cocina. Si no está ahí, se escribe como «Otro».
+
+## Cómo funciona
+- **Recetario:** cada ingrediente se une a un artículo del inventario de cocina y queda en la unidad de ese artículo. Los «Otro» llevan su propio nombre y unidad.
+- **Al aprobar** (`aprobar_menu` → `compras_menu`):
+  - Se suman los ingredientes de los platos no servidos, por personas ÷ 4.
+  - A los unidos al inventario se les resta lo que hay en el inventario; a los «Otro», lo que ya se marcó comprado para esa estadía.
+  - Lo que falta entra a `compras` con `auto`, la estadía, el artículo, la cantidad y la unidad.
+  - Al reaprobar se borran las compras automáticas pendientes y se recalculan; lo ya comprado no se toca.
+- **Compras:** cada fila del menú muestra «Para Ana · 24–27 dic · del menú». La lista a mano sigue igual. Las filas automáticas solo las escribe el panel (permisos por columna).
+- **Servido** (`servir_plato`):
+  - Solo para comidas de hoy o anteriores.
+  - Propone lo que lleva el plato para esa cantidad de personas, y cocina lo corrige.
+  - Baja el inventario de cocina ligado a la estadía. Si hay menos, sale lo que hay; nunca queda negativo.
+  - Una comida servida no se cambia ni se sirve dos veces.
+- **Límite conocido:** si dos estadías cercanas usan lo mismo, cada una resta el inventario completo. La lista de cada una puede quedar corta, y cocina lo ajusta a mano.
+
+## Criterios de aceptación
+- [x] No se puede unir un ingrediente a otro inventario.
+- [x] 6 personas con 0,5 kg para 4 = 0,75 kg; si hay 0,2 kg → «Pescado: 0,55 kg» en Compras.
+- [x] Reaprobar no repite lo ya comprado.
+- [x] Servido baja el inventario una sola vez, sin quedar negativo, ligado a la estadía.
+- [x] Recepción no marca servido, y nadie escribe compras automáticas o «servido» directo en las tablas.
