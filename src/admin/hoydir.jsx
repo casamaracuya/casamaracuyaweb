@@ -90,6 +90,7 @@ export default function HoyDireccion({ al, AlertRow }) {
           <div className="tot"><dt>Ganancia</dt><dd>{gan < 0 ? "−" : ""}{money(Math.abs(gan))}</dd></div>
           {aportes > 0 && <div className="apart"><dt>Aportes de Dirección <small>no suman a la ganancia</small></dt><dd>{money(aportes)}</dd></div>}
         </dl>
+        <button type="button" className="dh-rep press" onClick={() => openSheet("reporte")}><Icon n="receipt" c="xs" />Reporte del mes en PDF</button>
         {sinGastos && <p className="dh-warn">Aún no se registran gastos de {MESL[mo]}: la ganancia real será menor.</p>}
       </div>
     </div></section>

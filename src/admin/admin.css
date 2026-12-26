@@ -858,3 +858,5 @@ button.row:active,a.row:active{background:var(--fill)}
 .nm-led .tot dd small{font-weight:600;color:var(--ink2)}
 .nm-urge b{color:#7A5A1E}
 @media (max-width:640px){.nm-fijo{flex-wrap:wrap}.nm-fijo .gx-btns{width:100%}.nm-fijo .gx-btns .btn{width:100%}}
+.dh-rep{margin-top:14px;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:800;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.rp-nav{justify-content:center;margin-bottom:14px}
