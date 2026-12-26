@@ -903,3 +903,5 @@ button.row:active,a.row:active{background:var(--fill)}
 .me-tg.on{background:var(--alga,#2E2E24)}.me-tg.on::after{transform:translateX(18px)}
 .me-sw:focus-visible{outline:2px solid var(--alga,#2E2E24);outline-offset:2px}
 .me-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--alga,#2E2E24);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.rc-mail{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.rc-mail .field-in{text-align:left;min-width:0}

@@ -53,8 +53,11 @@ end $f$;
 
 -- ---------- Datos de prueba ----------
 insert into huespedes (id, nombre, telefono) values ('00000000-0000-0000-0000-000000000043', 'Ana Eligetest', '+58 400 000 0043');
+-- La estadía principal va en 2099 para no chocar con reservas reales (sin_doble_reserva).
+-- La de «hoy» (para probar el plazo) va como finalizada, que no ocupa la casa, y se arma directo.
 insert into reservas (id, huesped_id, plan, personas, llegada, salida, estado, canal) values
-  ('00000000-0000-0000-0000-000000004301', '00000000-0000-0000-0000-000000000043', 'plena', 4, current_date - 1, current_date + 3, 'casa', 'WhatsApp');
+  ('00000000-0000-0000-0000-000000004301', '00000000-0000-0000-0000-000000000043', 'plena', 4, date '2099-09-01', date '2099-09-04', 'confirmada', 'WhatsApp'),
+  ('00000000-0000-0000-0000-000000004302', '00000000-0000-0000-0000-000000000043', 'plena', 4, current_date - 1, current_date + 3, 'finalizada', 'WhatsApp');
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated, anon;
 insert into ids values ('a', gen_random_uuid()), ('b', gen_random_uuid()), ('c', gen_random_uuid()), ('alm', gen_random_uuid());
@@ -66,49 +69,53 @@ insert into recetas (id, nombre, comida, ingredientes) values
 create function pg_temp.id(k text) returns text language sql as $$ select v::text from ids where k = $1 $$;
 grant execute on function pg_temp.id(text) to authenticated, anon;
 create temp table loc as select localizador as v from reservas where id = '00000000-0000-0000-0000-000000004301';
-grant all on loc to authenticated, anon;
+create temp table loc2 as select localizador as v from reservas where id = '00000000-0000-0000-0000-000000004302';
+grant all on loc, loc2 to authenticated, anon;
+insert into menu_plan (reserva_id, fecha, comida, receta_id, opciones) values
+  ('00000000-0000-0000-0000-000000004302', current_date, 'desayuno', (select v from ids where k = 'a'), array[(select v from ids where k = 'a'), (select v from ids where k = 'b')]);
+insert into menus (reserva_id, estado) values ('00000000-0000-0000-0000-000000004302', 'aprobado');
 \set R '''00000000-0000-0000-0000-000000004301'''
 
 -- ---------- Cocina deja comidas abiertas ----------
-select pg_temp.probar('Una sola opción no', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('a'))))) x$q$, :R), 'error');
-select pg_temp.probar('Opciones de otra comida no', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('alm'))))) x$q$, :R), 'error');
-select pg_temp.probar('Cocina deja el desayuno abierto', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'nota', 'nota secreta de cocina', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('b'), pg_temp.id('c'))))) x$q$, :R), 'funciona');
-select pg_temp.probar('…mientras tanto va la primera', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = current_date + 2 and receta_id::text = pg_temp.id('a')$q$, :R), 'hay');
-select pg_temp.probar('Otra abierta, hoy (ya cerró)', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date, 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('b'))))) x$q$, :R), 'funciona');
-select pg_temp.probar('Un almuerzo normal', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 1, 'comida', 'almuerzo', 'receta_id', pg_temp.id('alm')))) x$q$, :R), 'funciona');
+select pg_temp.probar('Una sola opción no', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('a'))))) x$q$, :R), 'error');
+select pg_temp.probar('Opciones de otra comida no', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('alm'))))) x$q$, :R), 'error');
+select pg_temp.probar('Cocina deja el desayuno abierto', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'nota', 'nota secreta de cocina', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('b'), pg_temp.id('c'))))) x$q$, :R), 'funciona');
+select pg_temp.probar('…mientras tanto va la primera', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = '2099-09-03' and receta_id::text = pg_temp.id('a')$q$, :R), 'hay');
+select pg_temp.probar('Un almuerzo normal', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-02', 'comida', 'almuerzo', 'receta_id', pg_temp.id('alm')))) x$q$, :R), 'funciona');
 
 -- ---------- Sin aprobar, el huésped no ve ni elige ----------
 select pg_temp.probar('Sin aprobar no ve el menú', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s where j->'menu' <> 'null'::jsonb$q$, 'cero');
-select pg_temp.probar('Sin aprobar no elige', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', current_date + 2, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
+select pg_temp.probar('Sin aprobar no elige', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', '2099-09-03', 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
 select pg_temp.probar('Cocina envía', 'cocina', format($q$select count(*) from (select enviar_menu(%L)) x$q$, :R), 'funciona');
 select pg_temp.probar('Dirección aprueba', 'direccion', format($q$select count(*) from (select aprobar_menu(%L)) x$q$, :R), 'funciona');
 
 -- ---------- Con el menú aprobado ----------
-select pg_temp.probar('Ve sus 3 comidas', 'anon', $q$select jsonb_array_length(portal_entrar((select v from loc), 'Eligetest')->'menu') - 2$q$, 'hay');
+select pg_temp.probar('Ve sus 2 comidas', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s where jsonb_array_length(j->'menu') = 2$q$, 'hay');
 select pg_temp.probar('…con las 3 opciones del desayuno', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s, jsonb_array_elements(j->'menu') m where jsonb_array_length(m->'opciones') = 3 and (m->>'abierta')::boolean$q$, 'hay');
-select pg_temp.probar('…la de hoy ya está cerrada', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s, jsonb_array_elements(j->'menu') m where m->>'fecha' = current_date::text and (m->>'abierta')::boolean$q$, 'cero');
+select pg_temp.probar('La de hoy se ve…', 'anon', $q$select count(*) from (select portal_entrar((select v from loc2), 'Eligetest') j) s, jsonb_array_elements(j->'menu') m where m->>'fecha' = current_date::text$q$, 'hay');
+select pg_temp.probar('…pero ya está cerrada', 'anon', $q$select count(*) from (select portal_entrar((select v from loc2), 'Eligetest') j) s, jsonb_array_elements(j->'menu') m where (m->>'abierta')::boolean$q$, 'cero');
 select pg_temp.probar('No ve las notas de cocina', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s where (j->'menu')::text like '%secreta%'$q$, 'cero');
-select pg_temp.probar('Apellido equivocado no elige', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Otro', jsonb_build_object('fecha', current_date + 2, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
-select pg_temp.probar('Si no suman las personas, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', current_date + 2, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 3)))) j) s where (j->>'ok')::boolean$q$, 'cero');
-select pg_temp.probar('Un plato que no está entre las opciones, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', current_date + 2, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('alm'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
-select pg_temp.probar('Fuera de plazo, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', current_date, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
-select pg_temp.probar('Elige: 1 arepa y 3 empanadas', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', current_date + 2, 'comida', 'desayuno', 'elegido', jsonb_build_array(
+select pg_temp.probar('Apellido equivocado no elige', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Otro', jsonb_build_object('fecha', '2099-09-03', 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
+select pg_temp.probar('Si no suman las personas, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', '2099-09-03', 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 3)))) j) s where (j->>'ok')::boolean$q$, 'cero');
+select pg_temp.probar('Un plato que no está entre las opciones, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', '2099-09-03', 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('alm'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
+select pg_temp.probar('Fuera de plazo, no', 'anon', $q$select count(*) from (select portal_elegir((select v from loc2), 'Eligetest', jsonb_build_object('fecha', current_date, 'comida', 'desayuno', 'elegido', jsonb_build_array(jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 4)))) j) s where (j->>'ok')::boolean$q$, 'cero');
+select pg_temp.probar('Elige: 1 arepa y 3 empanadas', 'anon', $q$select count(*) from (select portal_elegir((select v from loc), 'Eligetest', jsonb_build_object('fecha', '2099-09-03', 'comida', 'desayuno', 'elegido', jsonb_build_array(
   jsonb_build_object('receta_id', pg_temp.id('a'), 'cuantos', 1), jsonb_build_object('receta_id', pg_temp.id('b'), 'cuantos', 3), jsonb_build_object('receta_id', pg_temp.id('c'), 'cuantos', 0)))) j) s where (j->>'ok')::boolean$q$, 'hay');
-select pg_temp.probar('…queda la de más votos', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = current_date + 2 and receta_id::text = pg_temp.id('b') and jsonb_array_length(elegido) = 2$q$, :R), 'hay');
+select pg_temp.probar('…queda la de más votos', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = '2099-09-03' and receta_id::text = pg_temp.id('b') and jsonb_array_length(elegido) = 2$q$, :R), 'hay');
 select pg_temp.probar('…el menú sigue aprobado', 'cocina', format($q$select count(*) from menus where reserva_id = %L and estado = 'aprobado'$q$, :R), 'hay');
 select pg_temp.probar('…compras: pollo para 3 = 0,3 kg', 'cocina', format($q$select count(*) from compras where reserva_id = %L and auto and texto = 'Pollo elige: 0,3 kg'$q$, :R), 'hay');
-select pg_temp.probar('…harina: 1 kg de hoy + 0,25 kg del que eligió = 1,25 kg', 'cocina', format($q$select count(*) from compras where reserva_id = %L and auto and texto = 'Harina elige: 1,25 kg'$q$, :R), 'hay');
+select pg_temp.probar('…harina para 1 = 0,25 kg', 'cocina', format($q$select count(*) from compras where reserva_id = %L and auto and texto = 'Harina elige: 0,25 kg'$q$, :R), 'hay');
 select pg_temp.probar('…lo ve al volver a entrar', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s, jsonb_array_elements(j->'menu') m where jsonb_typeof(m->'elegido') = 'array' and jsonb_array_length(m->'elegido') = 2$q$, 'hay');
 
 -- ---------- Cocina cambia después ----------
-select pg_temp.probar('Cocina cambia solo la nota', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'nota', 'otra nota', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('b'), pg_temp.id('c'))))) x$q$, :R), 'funciona');
-select pg_temp.probar('…lo elegido se queda', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = current_date + 2 and receta_id::text = pg_temp.id('b') and elegido is not null$q$, :R), 'hay');
-select pg_temp.probar('Cocina cambia las opciones', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('c'), pg_temp.id('a'))))) x$q$, :R), 'funciona');
-select pg_temp.probar('…lo elegido se borra y va la primera', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = current_date + 2 and receta_id::text = pg_temp.id('c') and elegido is null$q$, :R), 'hay');
+select pg_temp.probar('Cocina cambia solo la nota', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'nota', 'otra nota', 'opciones', jsonb_build_array(pg_temp.id('a'), pg_temp.id('b'), pg_temp.id('c'))))) x$q$, :R), 'funciona');
+select pg_temp.probar('…lo elegido se queda', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = '2099-09-03' and receta_id::text = pg_temp.id('b') and elegido is not null$q$, :R), 'hay');
+select pg_temp.probar('Cocina cambia las opciones', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'opciones', jsonb_build_array(pg_temp.id('c'), pg_temp.id('a'))))) x$q$, :R), 'funciona');
+select pg_temp.probar('…lo elegido se borra y va la primera', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = '2099-09-03' and receta_id::text = pg_temp.id('c') and elegido is null$q$, :R), 'hay');
 select pg_temp.probar('…y vuelve a por aprobar', 'cocina', format($q$select count(*) from menus where reserva_id = %L and estado = 'por_aprobar'$q$, :R), 'hay');
 select pg_temp.probar('…y el huésped deja de verlo', 'anon', $q$select count(*) from (select portal_entrar((select v from loc), 'Eligetest') j) s where j->'menu' <> 'null'::jsonb$q$, 'cero');
-select pg_temp.probar('Un plato normal quita las opciones', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', current_date + 2, 'comida', 'desayuno', 'receta_id', pg_temp.id('a')))) x$q$, :R), 'funciona');
-select pg_temp.probar('…sin opciones', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = current_date + 2 and opciones is null$q$, :R), 'hay');
+select pg_temp.probar('Un plato normal quita las opciones', 'cocina', format($q$select count(*) from (select poner_plato(jsonb_build_object('reserva_id', %L, 'fecha', '2099-09-03', 'comida', 'desayuno', 'receta_id', pg_temp.id('a')))) x$q$, :R), 'funciona');
+select pg_temp.probar('…sin opciones', 'cocina', format($q$select count(*) from menu_plan where reserva_id = %L and fecha = '2099-09-03' and opciones is null$q$, :R), 'hay');
 select pg_temp.probar('El huésped no llama funciones internas', 'anon', format($q$select length(portal_menu(%L)::text)$q$, :R), 'error');
 select pg_temp.probar('…ni recalcula compras', 'anon', format($q$select compras_menu(%L)$q$, :R), 'error');
 

@@ -308,19 +308,20 @@ export function Huespedes() {
     const fue = rs.filter(r => r.state === "finalizada").sort((a, b) => a.out < b.out ? 1 : -1);
     if (fue.length) { const d = parse(fue[0].out); return `Vino ${fue.length === 1 ? "1 vez" : `${fue.length} veces`} · última vez en ${MESL[d.getMonth()]}${d.getFullYear() !== parse(TODAY).getFullYear() ? ` de ${d.getFullYear()}` : ""}`; }
     return rs.length && !esHuesped(id) ? `Pidió fechas ${ago(Math.max(...rs.map(r => r.created || 0)))}` : ""; };
-  const nq = norm(q.trim());
+  const nq = norm(q.trim()), digitos = q.replace(/\D/g, "");
   const list = todos.filter(([id]) => tipo === "todos" || (tipo === "huespedes") === esHuesped(id))
-    .filter(([, g]) => !nq || norm(g.name).includes(nq) || norm(g.city).includes(nq)).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    .filter(([, g]) => !nq || norm(g.name).includes(nq) || norm(g.city).includes(nq) || norm(g.email).includes(nq)
+      || (digitos.length >= 4 && String(g.phone || "").replace(/\D/g, "").includes(digitos))).sort((a, b) => a[1].name.localeCompare(b[1].name));
   return <>
     <Head title="Huéspedes" lead={role === "cocina" ? "Alergias y gustos de cada huésped. Anota lo que más les gustó para la próxima vez." : "La ficha de cada persona: lo que le gusta, sus alergias y cuántas veces ha venido."} />
-    <label className="search"><Icon n="search" c="s" /><span className="sr">Buscar huésped</span><input className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Buscar por nombre o ciudad" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></label>
+    <label className="search"><Icon n="search" c="s" /><span className="sr">Buscar huésped</span><input className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Buscar por nombre, teléfono o correo" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" /></label>
     <section className="sec"><div className="group inset-av">{list.length ? list.map(([id, g]) =>
       <button key={id} className="row press" onClick={() => openSheet("guest", { id })}>
         <span className="avatar m" style={{ background: "var(--accent-bg)", color: "var(--accent-ink)" }}>{initials(g.name)}</span>
         <span className="grow"><span className="t">{g.name}</span><span className="st">{[estado(id), g.city].filter(Boolean).join(" · ")}</span></span>
         <span className="tags" style={{ justifyContent: "flex-end" }}>{g.birthday && nextBirthday(g.birthday).days <= 14 && <span className="tag gold"><Icon n="gift" c="xs" w="f" />Cumple</span>}{g.visits > 1 && <span className="tag good"><Icon n="heart" c="xs" w="f" />Vuelve</span>}{(g.allergies || []).length > 0 && <span className="tag warn">Alergia</span>}</span>
         <Icon n="chev" c="s chev" />
-      </button>) : <Empty icon="search">{q.trim() ? "No encontramos a nadie con ese nombre." : tipo === "interesados" ? "No hay interesados sin confirmar." : "Todavía no hay huéspedes. Aparecen solos cuando confirman su primera reserva."}</Empty>}</div></section>
+      </button>) : <Empty icon="search">{q.trim() ? "No encontramos a nadie con ese nombre, teléfono o correo." : tipo === "interesados" ? "No hay interesados sin confirmar." : "Todavía no hay huéspedes. Aparecen solos cuando confirman su primera reserva."}</Empty>}</div></section>
     {can(role, "datosHuesped") && <div className="btns"><button className="btn plain press" onClick={() => openSheet("newGuest")}><Icon n="plus" />Agregar un huésped</button></div>}
   </>;
 }
@@ -436,10 +437,10 @@ export function Tarifas() {
     {["esencial","plena"].map(p => <section key={p} className="sec"><div className="sec-h">{PLAN[p].name}</div><div className="group form">{Object.entries(RATE_KIND).flatMap(([k, l]) => [
       <div key={k} className="row"><label className="k" htmlFor={`rate-${p}-${k}`}>{l}<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Precio base, hasta {BASE_GUESTS} personas</small></label><span style={{ color: "var(--ink3)" }}>$</span><RateInput k={`${p}-${k}`} /></div>,
       <div key={`${k}-x`} className="row"><label className="k" htmlFor={`rate-${p}-${k}-extra`} style={{ paddingLeft: 14 }}>Persona adicional<small style={{ display: "block", color: "var(--ink3)", fontWeight: 600, fontSize: 12 }}>Desde la {BASE_GUESTS + 1}.ª, hasta 12</small></label><span style={{ color: "var(--ink3)" }}>+$</span><RateInput k={`${p}-${k}-extra`} /></div>])}</div></section>)}
-    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta todas las noches van a su precio de temporada alta (si está vacío, a precio weekend), con un mínimo de {MIN_ALTA} noches. Hasta 2 bebés menores de 3 años no cuentan como huésped.</p>
+    <p className="sec-f" style={{ marginTop: 10 }}>Weekend: {SEASON_DESC.media.toLowerCase()} Midweek: {SEASON_DESC.baja.toLowerCase()} En temporada alta no hay midweek: todas las noches van a precio weekend (la tarifa full), con un mínimo de {MIN_ALTA} noches. Hasta 2 bebés menores de 3 años no cuentan como huésped.</p>
     <section className="sec"><div className="sec-h">Temporada alta {hy}</div><div className="group">
       {highRanges(hy).map(([a, b, name], i) => <div key={a} className="row"><span className="grow"><span className="t">{name || ["Carnaval", "Semana Santa", "Vacaciones escolares"][i] || "Temporada alta"}</span><span className="st">{frange(a, b)}{HIGH[hy] ? "" : " · fecha calculada"}</span></span></div>)}
-    </div><p className="sec-f">Cada noche de estas fechas va a precio de temporada alta. Para cambiarlas o cargar otro año, se editan en el código del panel (HIGH en util.js).</p></section>
+    </div><p className="sec-f">Cada noche de estas fechas va a precio weekend, también de lunes a miércoles. Para cambiarlas o cargar otro año, se editan en el código del panel (HIGH en util.js).</p></section>
     <section className="sec"><div className="sec-h">Promociones</div><div className="group">{S.promos.length ? S.promos.map(p =>
       <div key={p.id} className="row"><span className="grow"><span className="t" style={{ whiteSpace: "normal", fontWeight: 600 }}>{p.name}</span></span><Switch id={`promo-${p.id}`} checked={p.on} label={p.name} onChange={v => act(a => a.setPromo(p.id, v), v ? "Promoción activa en la web" : "Promoción pausada")} /></div>) : <Empty icon="tarifas">Todavía no hay promociones.</Empty>}
       <form className="row" onSubmit={e => { e.preventDefault(); if (promo.trim()) { act(a => a.addPromo(promo.trim()), "Promoción creada. Actívala cuando quieras"); setPromo(""); } }}><span className="ico"><Icon n="plus" c="s" /></span><label htmlFor="promoIn" className="sr">Nueva promoción</label><input id="promoIn" className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Nueva promoción. Ej.: entre semana, 10% menos" value={promo} onChange={e => setPromo(e.target.value)} autoComplete="off" /></form></div>

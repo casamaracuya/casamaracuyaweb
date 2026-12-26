@@ -222,13 +222,13 @@ export function season(s) {
 }
 // Tarifas por noche de la casa completa: cada plan tiene precio weekend y midweek, con un precio
 // base hasta 6 personas y un monto por persona adicional (claves «plan-finde» y «plan-finde-extra»).
-// En temporada alta el midweek no aplica: todas las noches van a precio weekend.
-// 0035: la temporada alta tiene su propio precio. Si todavía no se cargó, se usa el de weekend.
-export const RATE_KIND = { finde: "Weekend (jueves a domingo)", semana: "Midweek (lunes a miércoles)", alta: "Temporada alta (todas las noches)" };
+// En temporada alta el midweek no aplica: todas las noches van a precio weekend (la tarifa full).
+// Así lo pidió Dirección (dic 2026): la temporada alta no tiene precio aparte.
+export const RATE_KIND = { finde: "Weekend (jueves a domingo)", semana: "Midweek (lunes a miércoles)" };
 export const rateKind = s => { const se = season(s); return se === "baja" ? "semana" : se === "alta" ? "alta" : "finde"; };
 export const rateKey = (plan, s) => `${plan}-${rateKind(s)}`;
-// La clave que de verdad tiene precio: la de temporada alta, o la de weekend si la alta está vacía.
-export const rateKeyIn = (rates, plan, s) => { const k = rateKey(plan, s); return rateKind(s) === "alta" && (rates[k] == null || rates[k] === "") ? `${plan}-finde` : k; };
+// La clave que de verdad tiene precio: en temporada alta, siempre la de weekend.
+export const rateKeyIn = (rates, plan, s) => rateKind(s) === "alta" ? `${plan}-finde` : rateKey(plan, s);
 // Cada noche de una reserva: [fecha, reserva].
 export const nightsList = r => { const out = []; for (let s = r.in; s < r.out; s = addDays(s, 1)) out.push(s); return out; };
 export const SOLD = ["confirmada", "casa", "finalizada"];
