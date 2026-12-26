@@ -129,14 +129,14 @@ const real = {
       reactivated: c.reactivada, reason: c.motivo, warnings: c.avisos || [], by: c.hecho_por, at: ms(c.hecho_en) }));
     const paid = {}; S.payments.forEach(p => { paid[p.res] = (paid[p.res] || 0) + p.amount; });
     S.reservas.forEach(r => { r.paid = paid[r.id] || 0; });
-    S.shopping = (co.data || []).map(c => ({ id: c.id, text: c.texto, done: c.hecho }));
+    S.shopping = (co.data || []).map(c => ({ id: c.id, text: c.texto, done: c.hecho, res: c.reserva_id || null, item: c.item_id || null, auto: !!c.auto }));
     (me.data || []).forEach(m => S.menus[m.reserva_id] = m.texto);
     // Menú de la estadía (0041): estado de cada menú, recetario, reglas por día y plan.
     S.menuSt = {}; (me.data || []).forEach(m => { if (m.estado) S.menuSt[m.reserva_id] = { state: m.estado, note: m.nota_direccion || "", sentAt: ms(m.enviado_en), by: m.aprobado_por, at: ms(m.aprobado_en) }; });
     const [rc, mr, mp] = await Promise.all([supabase.from("recetas").select("*").order("nombre"), supabase.from("menu_reglas").select("*"), supabase.from("menu_plan").select("*")]);
     S.recetas = rc.error ? null : rc.data.map(r => ({ id: r.id, name: r.nombre, desc: r.descripcion || "", meal: r.comida, alerg: r.alergenos || [], ing: r.ingredientes || [], active: r.activa }));
     S.menuRules = {}; (mr.error ? [] : mr.data).forEach(x => { (S.menuRules[x.plan] ||= {})[x.dia] = x.comidas || []; });
-    S.menuPlan = {}; (mp.error ? [] : mp.data).forEach(x => { (S.menuPlan[x.reserva_id] ||= {})[`${x.fecha}|${x.comida}`] = { receta: x.receta_id, note: x.nota || "" }; });
+    S.menuPlan = {}; (mp.error ? [] : mp.data).forEach(x => { (S.menuPlan[x.reserva_id] ||= {})[`${x.fecha}|${x.comida}`] = { receta: x.receta_id, note: x.nota || "", served: ms(x.servido_en) }; });
     (tf.data || []).forEach(t => S.rates[t.clave] = t.monto == null ? "" : String(t.monto));
     // 0035: la tasa BCV del euro más reciente. Si no es de hoy, se le pide al BCV (función tasa-bcv) sin esperar.
     const tz = await supabase.from("tasas").select("fecha,eur,usd,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
@@ -261,6 +261,7 @@ const real = {
   async ponerPlato(_S, p) { ok(await supabase.rpc("poner_plato", { p })); },
   async enviarMenu(_S, id) { ok(await supabase.rpc("enviar_menu", { p_reserva: id })); },
   async aprobarMenu(_S, id) { ok(await supabase.rpc("aprobar_menu", { p_reserva: id })); },
+  async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },
   async devolverMenu(_S, id, nota) { ok(await supabase.rpc("devolver_menu", { p_reserva: id, p_nota: nota })); },
   async crearItem(_S, p) { return ok(await supabase.rpc("crear_item", { p })); },
   async editarItem(_S, p) { ok(await supabase.rpc("editar_item", { p })); },

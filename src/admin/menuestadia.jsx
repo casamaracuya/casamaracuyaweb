@@ -2,7 +2,7 @@
 // Recetario, plan día por día con avisos de alergia, aprobación de Dirección y PDF para el huésped.
 import { useState } from "react";
 import { useMC, Icon, Seg, Err, Empty } from "./ui.jsx";
-import { addDays, fdate, parse, DIAL, MES, PLAN } from "./util.js";
+import { addDays, fdate, parse, DIAL, MES, PLAN, TODAY } from "./util.js";
 import { EstadiaPdf } from "./docs.jsx";
 
 export const COMIDAS = { desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena", postre: "Postre" };
@@ -92,12 +92,13 @@ export function MenuPlan({ r }) {
       <div className="me-dl">{fdate(d.fecha)}<small>{d.dia === "llegada" ? "llegan" : d.dia === "salida" ? "se van" : ""}</small></div>
       <div className="me-cells">{d.comidas.map(c => { const x = plan[`${d.fecha}|${c}`]; const rc = x?.receta && S.recetas.find(y => y.id === x.receta); const ch = choques(S, r, rc);
         const grave = ch.some(y => y.grave);
-        return <button key={c} type="button" className={`me-cell press ${rc ? "on" : ""} ${grave ? "bad" : ch.length ? "warn" : ""}`} disabled={!edit}
+        return <button key={c} type="button" className={`me-cell press ${rc ? "on" : ""} ${x?.served ? "done" : grave ? "bad" : ch.length ? "warn" : ""}`} disabled={!edit}
           onClick={() => openSheet("plato", { res: r.id, fecha: d.fecha, comida: c })}
           aria-label={`${COMIDAS[c]} del ${fdate(d.fecha)}: ${rc ? rc.name : "sin elegir"}${ch.length ? ". Ojo: " + ch.map(y => `${y.who}, ${y.why}`).join("; ") : ""}`}>
           <small>{COMIDAS[c]}</small><span>{rc ? rc.name : edit ? "Elegir" : "—"}</span>
           {ch.length > 0 && <em>{ch.map(y => `${y.who}, ${y.why}`).join(" · ")}</em>}
           {x?.note && <em className="n">{x.note}</em>}
+          {x?.served && <em className="ok"><Icon n="check" c="xs" w="b" />Servido</em>}
         </button>; })}</div>
     </div>)}
   </div>;
@@ -111,6 +112,12 @@ export function PlatoSheet({ res, fecha, comida }) {
   const [sel, setSel] = useState(actual?.receta || ""), [nota, setNota] = useState(actual?.note || "");
   const [q, setQ] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   if (!r) return <p className="sec-f">Esta reserva ya no está.</p>;
+  const rcAct = actual?.receta && (S.recetas || []).find(y => y.id === actual.receta);
+  if (actual?.served) return <div className="form">
+    <p className="sec-f" style={{ marginTop: 0 }}>{COMIDAS[comida]} del {diaLargo(fecha)} · {r.people} personas</p>
+    <div className="group"><div className="row"><span className="grow"><span className="t">{rcAct?.name || "Plato"}</span><span className="st">Servido. Lo usado ya salió del inventario de cocina y no se puede cambiar.</span></span><Icon n="check" c="s" w="b" /></div></div>
+    {actual.note && <p className="sec-f">{actual.note}</p>}
+  </div>;
   const lista = (S.recetas || []).filter(x => x.active && x.meal === comida && (!q || x.name.toLowerCase().includes(q.toLowerCase())))
     .map(x => ({ x, ch: choques(S, r, x) })).sort((a, b) => (a.ch.length > 0) - (b.ch.length > 0) || a.x.name.localeCompare(b.x.name));
   const gente = comensales(S, r).filter(p => p.alerg || p.no);
@@ -120,6 +127,7 @@ export function PlatoSheet({ res, fecha, comida }) {
   return <form className="form" onSubmit={e => { e.preventDefault(); if (!sel) return setErr("Elige un plato."); guardar(); }}>
     <p className="sec-f" style={{ marginTop: 0 }}>{COMIDAS[comida]} del {diaLargo(fecha)} · {r.people} personas</p>
     {gente.length > 0 && <div className="note" style={{ margin: 0 }}><Icon n="alert" c="s" w="f" /><span>{gente.map(p => [p.name, p.alerg && `alergia a ${p.alerg}`, p.no && `no le gusta ${p.no}`].filter(Boolean).join(", ")).join(". ")}</span></div>}
+    {rcAct && sel === actual.receta && fecha <= TODAY && <Servir r={r} fecha={fecha} comida={comida} rc={rcAct} />}
     <section className="sec"><div className="group"><div className="row"><label className="k" htmlFor="plQ">Buscar</label><input id="plQ" className="field-in" value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre del plato" /></div></div></section>
     <section className="sec"><div className="group me-pick" role="radiogroup" aria-label="Plato">
       {lista.length === 0 && <div className="row"><span className="st">No hay platos de {COMIDAS[comida].toLowerCase()} en el recetario.</span></div>}
@@ -134,6 +142,28 @@ export function PlatoSheet({ res, fecha, comida }) {
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : "Guardar"}</button>
       {actual?.receta && <button className="btn plain press" type="button" disabled={busy} onClick={() => guardar("")}>Quitar plato</button>}</div>
   </form>;
+}
+
+// «Servido»: propone lo que lleva el plato para esta cantidad de personas; cocina corrige lo que se usó de verdad.
+function Servir({ r, fecha, comida, rc }) {
+  const { S, act, closeSheet } = useMC();
+  const ligados = (rc.ing || []).filter(i => i.item_id && (S.inv || []).some(y => y.id === i.item_id));
+  const [q, setQ] = useState(() => Object.fromEntries(ligados.map(i => [i.item_id, String(Math.round((+i.cantidad || 0) * Math.max(r.people, 1) / 4 * 100) / 100).replace(".", ",")])));
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const servir = async () => { setErr("");
+    const usos = ligados.map(i => ({ item_id: i.item_id, cantidad: num(q[i.item_id]) }));
+    if (usos.some(u => Number.isNaN(u.cantidad) || u.cantidad < 0)) return setErr("Revisa las cantidades.");
+    setBusy(true); const e = await act(a => a.servirPlato({ reserva_id: r.id, fecha, comida, usos: usos.filter(u => u.cantidad > 0) }), "Servido: el inventario quedó al día");
+    setBusy(false); if (e) setErr(e); else closeSheet(); };
+  return <section className="sec me-serve"><div className="sec-h">¿Ya se sirvió {rc.name}?</div>
+    {ligados.length > 0 ? <div className="group">{ligados.map(i => { const it = S.inv.find(y => y.id === i.item_id);
+      return <div key={i.item_id} className="row"><label className="k" htmlFor={`sv${i.item_id}`}>{it.name}<small className="st"> · hay {String(it.qty).replace(".", ",")} {it.unit}</small></label>
+        <span className="me-sq"><input id={`sv${i.item_id}`} className="field-in money" inputMode="decimal" value={q[i.item_id]} onChange={e => setQ(v => ({ ...v, [i.item_id]: e.target.value }))} /><span className="me-unit">{it.unit}</span></span></div>; })}</div>
+      : <p className="sec-f">Este plato no tiene ingredientes unidos al inventario, así que no baja nada.</p>}
+    <Err msg={err} />
+    <div className="btns"><button type="button" className="btn plain press" disabled={busy} onClick={servir}><Icon n="check" w="b" />{busy ? "Guardando…" : "Marcar servido"}</button></div>
+    {ligados.length > 0 && <p className="sec-f">Sale del inventario de cocina, ligado a esta estadía. Corrige si se usó más o menos.</p>}
+  </section>;
 }
 
 /* ---------- Recetario (Cocina → Recetario) ---------- */
@@ -177,18 +207,19 @@ export function RecetaSheet({ id, meal }) {
   const { S, act, closeSheet } = useMC();
   const x = id && (S.recetas || []).find(y => y.id === id);
   const [f, setF] = useState(() => ({ nombre: x?.name || "", desc: x?.desc || "", comida: x?.meal || meal || "desayuno", alerg: x?.alerg || [],
-    ing: (x?.ing || []).map((i, k) => ({ k, nombre: i.nombre, cantidad: i.cantidad ?? "", unidad: i.unidad || "g" })) }));
+    ing: (x?.ing || []).map((i, k) => ({ k, item: i.item_id || "", nombre: i.nombre, cantidad: i.cantidad == null ? "" : String(i.cantidad).replace(".", ","), unidad: i.unidad || "g" })) }));
+  const inv = (S.inv || []).filter(i => i.area === "cocina");
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const set = ch => setF(v => ({ ...v, ...ch }));
   const upd = (k, ch) => set({ ing: f.ing.map(i => i.k === k ? { ...i, ...ch } : i) });
   const submit = async e => { e.preventDefault(); setErr("");
     if (f.nombre.trim().length < 2) return setErr("Escribe el nombre del plato.");
-    const ing = f.ing.filter(i => i.nombre.trim() || String(i.cantidad).trim());
-    if (ing.some(i => i.nombre.trim().length < 2)) return setErr("Cada ingrediente necesita nombre.");
+    const ing = f.ing.filter(i => i.item || i.nombre.trim() || String(i.cantidad).trim());
+    if (ing.some(i => !i.item && i.nombre.trim().length < 2)) return setErr("Cada ingrediente necesita nombre.");
     if (ing.some(i => Number.isNaN(num(i.cantidad)) || num(i.cantidad) < 0)) return setErr("Revisa las cantidades.");
     setBusy(true);
     const e2 = await act(a => a.guardarReceta({ id: x?.id, nombre: f.nombre.trim(), descripcion: f.desc.trim(), comida: f.comida, alergenos: f.alerg,
-      ingredientes: ing.map(i => ({ nombre: i.nombre.trim(), cantidad: num(i.cantidad), unidad: i.unidad })) }), x ? "Plato guardado" : "Plato agregado");
+      ingredientes: ing.map(i => i.item ? { item_id: i.item, cantidad: num(i.cantidad) } : { nombre: i.nombre.trim(), cantidad: num(i.cantidad), unidad: i.unidad }) }), x ? "Plato guardado" : "Plato agregado");
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
   const desactivar = async () => { setBusy(true); const e2 = await act(a => a.guardarReceta({ id: x.id, activa: false }), "Plato quitado del recetario"); setBusy(false); if (e2) setErr(e2); else closeSheet(); };
   return <form className="form" onSubmit={submit}>
@@ -202,14 +233,17 @@ export function RecetaSheet({ id, meal }) {
         return <button key={k} type="button" className="chip press" aria-pressed={on} onClick={() => set({ alerg: on ? f.alerg.filter(y => y !== k) : [...f.alerg, k] })}>{a.name}</button>; })}</div>
       <p className="sec-f">Con esto el panel avisa si alguien de la estadía es alérgico.</p></section>
     <section className="sec"><div className="sec-h">Ingredientes para 4 personas <span className="gx-req">opcional</span></div>
-      {f.ing.map(i => <div key={i.k} className="group me-ing"><div className="row">
-        <input className="field-in" aria-label="Ingrediente" value={i.nombre} maxLength={50} onChange={e => upd(i.k, { nombre: e.target.value })} placeholder="Ingrediente" />
-        <input className="field-in money" aria-label="Cantidad" inputMode="decimal" value={i.cantidad} onChange={e => upd(i.k, { cantidad: e.target.value })} placeholder="0" />
-        <select className="field-in" aria-label="Unidad" value={i.unidad} onChange={e => upd(i.k, { unidad: e.target.value })}>{UNI.map(u => <option key={u}>{u}</option>)}</select>
-        <button type="button" className="btn small plain press" aria-label={`Quitar ${i.nombre || "ingrediente"}`} onClick={() => set({ ing: f.ing.filter(y => y.k !== i.k) })}><Icon n="close" c="s" /></button>
-      </div></div>)}
-      <button type="button" className="btn small plain press" onClick={() => set({ ing: [...f.ing, { k: Date.now(), nombre: "", cantidad: "", unidad: "g" }] })}><Icon n="plus" w="b" />Ingrediente</button>
-      <p className="sec-f">Se usan más adelante para la lista de compras.</p></section>
+      {f.ing.map(i => { const it = i.item && inv.find(y => y.id === i.item);
+        return <div key={i.k} className="group me-ing"><div className={`row ${it ? "lk" : "nl"} ${inv.length ? "" : "ni"}`}>
+        {inv.length > 0 && <select className="field-in s" aria-label="Del inventario de cocina" value={i.item} onChange={e => { const y = inv.find(z => z.id === e.target.value); upd(i.k, y ? { item: y.id, nombre: y.name, unidad: y.unit } : { item: "" }); }}>
+          <option value="">Otro (no está en el inventario)</option>{inv.map(y => <option key={y.id} value={y.id}>{y.name}</option>)}</select>}
+        {!it && <input className="field-in n" aria-label="Ingrediente" value={i.nombre} maxLength={50} onChange={e => upd(i.k, { nombre: e.target.value })} placeholder="Ingrediente" />}
+        <input className="field-in money q" aria-label="Cantidad" inputMode="decimal" value={i.cantidad} onChange={e => upd(i.k, { cantidad: e.target.value })} placeholder="0" />
+        {it ? <span className="me-unit u">{it.unit}</span> : <select className="field-in u" aria-label="Unidad" value={i.unidad} onChange={e => upd(i.k, { unidad: e.target.value })}>{UNI.map(u => <option key={u}>{u}</option>)}</select>}
+        <button type="button" className="btn small plain press x" aria-label={`Quitar ${i.nombre || "ingrediente"}`} onClick={() => set({ ing: f.ing.filter(y => y.k !== i.k) })}><Icon n="close" c="s" /></button>
+      </div></div>; })}
+      <button type="button" className="btn small plain press" onClick={() => set({ ing: [...f.ing, { k: Date.now(), item: "", nombre: "", cantidad: "", unidad: "g" }] })}><Icon n="plus" w="b" />Ingrediente</button>
+      <p className="sec-f">Con el menú aprobado, lo que falta va solo a Compras. Lo que está en el inventario de cocina se resta de lo que hay y, al servir, se descuenta.{inv.length ? "" : " Para unirlos, primero agrega los artículos en Inventario → Cocina."}</p></section>
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : x ? "Guardar" : "Agregar plato"}</button>
       {x && <button className="btn plain press" type="button" disabled={busy} onClick={desactivar}>Quitar del recetario</button>}</div>

@@ -365,9 +365,9 @@ export function Cocina() {
   if (seg === "compras") {
     const items = S.shopping.slice().sort((a, b) => a.done - b.done);
     return <>
-      <Head title="Cocina" lead="Lo que hay que comprar para las próximas estadías." />{segs}
+      <Head title="Cocina" lead="Lo que hay que comprar para las próximas estadías. Lo que falta de cada menú aprobado aparece aquí solo." />{segs}
       <section className="sec"><div className="group">
-        {items.map(s => <div key={s.id} className={`row task ${s.done ? "done" : ""}`}><button className="check press" role="checkbox" aria-checked={s.done} aria-label={`Comprado: ${s.text}`} disabled={!buy} onClick={() => act(a => a.setCompra(s.id, !s.done))} style={{ "--c": AREA_C.cocina }}><Icon n="check" w="b" /></button><span className="grow"><span className="t">{s.text}</span></span></div>)}
+        {items.map(s => <div key={s.id} className={`row task ${s.done ? "done" : ""}`}><button className="check press" role="checkbox" aria-checked={s.done} aria-label={`Comprado: ${s.text}`} disabled={!buy} onClick={() => act(a => a.setCompra(s.id, !s.done))} style={{ "--c": AREA_C.cocina }}><Icon n="check" w="b" /></button><span className="grow"><span className="t">{s.text}</span>{s.res && (() => { const r = S.reservas.find(x => x.id === s.res); return r ? <span className="st">Para {(S.guests[r.g]?.name || "la estadía").split(" ")[0]} · {frange(r.in, r.out)}{s.auto ? " · del menú" : ""}</span> : null; })()}</span></div>)}
         {buy && <form className="row" style={{ "--inset": "62px" }} onSubmit={e => { e.preventDefault(); if (nuevo.trim()) { act(a => a.addCompra(nuevo.trim())); setNuevo(""); } }}><span style={{ width: 30, display: "grid", placeItems: "center", color: "var(--accent-ink)" }}><Icon n="plus" c="s" /></span><label htmlFor="shopIn" className="sr">Agregar a la lista</label><input id="shopIn" className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Agregar a la lista" value={nuevo} onChange={e => setNuevo(e.target.value)} autoComplete="off" /></form>}
       </div></section>
     </>;
