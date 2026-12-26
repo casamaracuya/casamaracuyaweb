@@ -28,7 +28,8 @@ const TX = {
     sinFirma: "Falta tu firma en el recuadro.", sinAcepto: "Marca que aceptas las normas.",
     tuNombre: "Tu nombre completo", tuDoc: "Tu C.I. o pasaporte",
     listoT: "¡Listo, {n}!", listoD: "Tu ficha quedó firmada. Ya tienes abierto todo lo de tu estadía.", verEstadia: "Ver mi estadía", firmadaEl: "Firmada el",
-    error: "No se pudo guardar. Revisa tu internet y vuelve a probar."
+    error: "No se pudo guardar. Revisa tu internet y vuelve a probar.",
+    deAntes: "¡Qué bueno tenerte de vuelta! Llenamos tu ficha con los datos de tu última visita. Revisa cada parte, cambia lo que sea distinto esta vez y fírmala al final."
   },
   en: {
     volver: "Back to my booking", parte: "Part", de: "of", guardar: "Save and continue", guardando: "Saving…", atras: "Back",
@@ -48,7 +49,8 @@ const TX = {
     sinFirma: "Please sign in the box.", sinAcepto: "Please tick that you accept the rules.",
     tuNombre: "Your full name", tuDoc: "Your ID or passport",
     listoT: "All set, {n}!", listoD: "Your form is signed. Everything about your stay is now open.", verEstadia: "See my stay", firmadaEl: "Signed on",
-    error: "We couldn't save. Check your internet and try again."
+    error: "We couldn't save. Check your internet and try again.",
+    deAntes: "Great to have you back! We filled in your form with the details from your last visit. Check each part, change anything that's different this time and sign at the end."
   }
 };
 
@@ -87,6 +89,7 @@ export default function Ficha({ lang, d, guardarParte, volver }) {
       <ol className="mr-progress" aria-label={`${t.parte} ${parte} ${t.de} 6`}>
         {t.p.map((x, i) => <li key={x} className={i + 1 < parte || (f.partes || []).includes(i + 1) ? "done" : i + 1 === parte ? "now" : ""}><span>{i + 1}</span><b>{x}</b></li>)}
       </ol>
+      {f.de_antes && parte <= 6 && <p className="mr-antes">{t.deAntes}</p>}
       {parte <= 6 && <><p className="eyebrow">{t.parte} {parte} {t.de} 6</p>
       <h2>{t.p[parte - 1]}</h2></>}
       {parte === 1 && <P1 key={1} {...props} />}
@@ -219,12 +222,24 @@ function P4({ t, F, lang, f, guardar, ...rest }) {
   const [beO, setBeO] = useState(() => separar("bebidas", f.bebidas)[1]);
   const [rq, setRq] = useState(() => separar("requerimientos", f.requerimientos)[0]);
   const [rqO, setRqO] = useState(() => separar("requerimientos", f.requerimientos)[1]);
-  const [ninguna, setNinguna] = useState(false);
-  return <Form onSubmit={() => guardar({ alergias: ninguna ? [] : al, alergias_detalle: ninguna ? "" : alO, bebidas: juntar(be, beO).join(", "), requerimientos: juntar(rq, rqO).join(", ") })}>
-    <div className="field wide"><span className="mr-label">{F.alergias}</span>
-      <Chips name={F.alergias} opciones={[...OPCIONES.alergias, { v: "Ninguna", en: F.ninguna }]} lang={lang} value={ninguna ? ["Ninguna"] : al}
-        onChange={x => { if (x.includes("Ninguna") && !ninguna) { setNinguna(true); setAl([]); } else { setNinguna(false); setAl(x.filter(y => y !== "Ninguna")); } }} /></div>
-    {!ninguna && <Campo id="f-alO" label={F.detalle} ancho><input id="f-alO" value={alO} maxLength={120} onChange={e => setAlO(e.target.value)} /></Campo>}
+  // La pregunta de alergias es obligatoria (lo pidió Dirección): Sí o No, y si es Sí, a qué y de quién.
+  const [hay, setHay] = useState(() => (f.alergias || []).length ? "si" : (f.partes || []).includes(4) ? "no" : "");
+  const [aviso, setAviso] = useState("");
+  const enviar = () => {
+    if (!hay) return setAviso(F.alFalta);
+    if (hay === "si" && !al.length && alO.trim().length < 2) return setAviso(F.alFaltaCual);
+    setAviso("");
+    guardar({ alergias: hay === "no" ? [] : al, alergias_detalle: hay === "no" ? "" : alO, bebidas: juntar(be, beO).join(", "), requerimientos: juntar(rq, rqO).join(", ") });
+  };
+  return <Form onSubmit={enviar}>
+    <div className="field wide mr-alq"><span className="mr-label">{F.alergiaQ}</span>
+      {/* Chips muestra «en» cuando lang es "en": aquí «en» ya trae la palabra en el idioma de la ficha. */}
+      <Chips name={F.alergiaQ} multiple={false} opciones={[{ v: "si", en: F.alSi }, { v: "no", en: F.alNo }]} lang="en" value={hay ? [hay] : []}
+        onChange={x => { setHay(x[0] || ""); setAviso(""); }} /></div>
+    {hay === "si" && <><div className="field wide"><span className="mr-label">{F.alCuales}</span>
+      <Chips name={F.alergias} opciones={OPCIONES.alergias} lang={lang} value={al} onChange={x => { setAl(x); setAviso(""); }} /></div>
+      <Campo id="f-alO" label={F.alQuien} ancho><input id="f-alO" value={alO} maxLength={120} onChange={e => { setAlO(e.target.value); setAviso(""); }} /></Campo></>}
+    {aviso && <p className="form-error wide" role="alert">{aviso}</p>}
     <div className="field wide"><span className="mr-label">{F.bebidas}</span><Chips name={F.bebidas} opciones={OPCIONES.bebidas} lang={lang} value={be} onChange={setBe} /></div>
     <Campo id="f-beO" label={F.otrasBebidas} ancho><input id="f-beO" value={beO} maxLength={200} onChange={e => setBeO(e.target.value)} /></Campo>
     <div className="field wide"><span className="mr-label">{F.req}</span><Chips name={F.req} opciones={OPCIONES.requerimientos} lang={lang} value={rq} onChange={setRq} /></div>

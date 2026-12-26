@@ -411,6 +411,7 @@ export function ResSheet({ id }) {
 const receiptUrl = r => `${location.origin}/comprobante?c=${r.receiptToken}`;
 function ReceiptSec({ r, g }) {
   const { act, toast, openSheet, canMoney } = useMC();
+  const [pide, setPide] = useState(false), [correo, setCorreo] = useState(""), [errC, setErrC] = useState("");
   if (!canMoney || !["confirmada","casa","finalizada"].includes(r.state) || !r.receiptToken) return null;
   const saldo = Math.max(0, r.total - r.paid); const first = (g.name || "").split(" ")[0];
   const phone = (g.phone || "").replace(/\D/g, "");
@@ -423,8 +424,14 @@ function ReceiptSec({ r, g }) {
   const recordar = r.lang === "en"
     ? `Hi ${first}! A friendly reminder from Casa Maracuyá 🌊 Your stay is coming up on ${fv(r.in)}. The remaining balance of ${money(saldo)} is due by ${fv(vence)}. Your receipt: ${receiptUrl(r)}`
     : `¡Hola ${first}! Te escribimos de Casa Maracuyá 🌊 Ya se acerca tu estadía del ${fv(r.in)}. Te recordamos que el saldo de ${money(saldo)} se paga hasta el ${fv(vence)}. Tu comprobante: ${receiptUrl(r)}`;
-  const mail = () => act(async a => { const res = await a.enviarComprobante(r.id);
+  // Sin correo: se escribe aquí mismo, queda en su ficha y sale el comprobante (lo pidió Dirección).
+  const mail = () => !g.email && !r.receiptSent ? setPide(true) : act(async a => { const res = await a.enviarComprobante(r.id);
     toast(res?.sinCorreo ? "No tiene correo anotado. Agrégalo en su ficha o envíalo por WhatsApp" : `Comprobante y acceso a Mi reserva enviados a ${res.to}`); }, null);
+  const guardarYEnviar = async e => { e.preventDefault(); const c = correo.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) return setErrC("Revisa el correo: debe verse como nombre@correo.com");
+    setErrC(""); const er = await act(async a => { await a.updateHuesped(r.g, { email: c }); const res = await a.enviarComprobante(r.id);
+      toast(`Correo guardado en su ficha. Comprobante y acceso a Mi reserva enviados a ${res?.to || c}`); }, null);
+    if (er) setErrC(er); else { setPide(false); setCorreo(""); } };
   return <section className="sec"><div className="sec-h">Comprobante</div>
     <div className="group kv"><KV k="Total" v={money(r.total)} /><KV k="Pagado" v={`${money(r.paid)} · ${pct} %`} /><KV k="Saldo" v={saldo > 0 ? `${money(saldo)} · vence el ${fdate(vence)}` : money(0)} />
       {r.concept && <KV k="Concepto" v={r.concept} />}</div>
@@ -433,7 +440,11 @@ function ReceiptSec({ r, g }) {
       <a className="row press" href={`https://wa.me/${phone.length > 6 ? phone : ""}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"><span className="ico" style={{ background: "var(--good-bg)", color: "var(--good)" }}><Icon n="chat" c="s" w="f" /></span><span className="grow"><span className="t">Enviar por WhatsApp</span><span className="st">Se abre con el mensaje y el enlace listos</span></span><Icon n="chev" c="s chev" /></a>
       {saldo > 0 && <a className="row press" href={`https://wa.me/${phone.length > 6 ? phone : ""}?text=${encodeURIComponent(recordar)}`} target="_blank" rel="noreferrer"><span className="ico" style={{ background: "var(--s-pre-bg)", color: "var(--s-pre-ink)" }}><Icon n="bell" c="s" w="f" /></span><span className="grow"><span className="t">Recordar el saldo por WhatsApp</span><span className="st">{money(saldo)} hasta el {fdate(vence)}</span></span><Icon n="chev" c="s chev" /></a>}
       <button className="row press" onClick={mail}><span className="ico"><Icon n="copy" c="s" /></span><span className="grow"><span className="t">{r.receiptSent ? "Reenviar por correo" : "Enviar por correo"}</span>
-        <span className="st">{r.receiptSent ? `Enviado a ${r.receiptTo} ${ago(r.receiptSent)}` : g.email ? `A ${g.email}` : "No tiene correo anotado en su ficha"}</span></span></button>
+        <span className="st">{r.receiptSent ? `Enviado a ${r.receiptTo} ${ago(r.receiptSent)}` : g.email ? `A ${g.email}` : "No tiene correo: tócalo para agregarlo y enviar"}</span></span></button>
+      {pide && <form className="row rc-mail" noValidate onSubmit={guardarYEnviar}><label className="k" htmlFor={`rcMail${r.id}`}>Correo</label>
+        <input id={`rcMail${r.id}`} className="field-in" type="email" inputMode="email" autoComplete="off" value={correo} onChange={e => { setCorreo(e.target.value); setErrC(""); }} placeholder="nombre@correo.com" autoFocus />
+        <button type="submit" className="btn small press">Guardar y enviar</button></form>}
+      {pide && errC && <div className="row"><span className="st" style={{ color: "var(--danger)" }}>{errC}</span></div>}
       <button className="row press" onClick={() => openSheet("total", { id: r.id })}><span className="ico"><Icon n="pagos" c="s" /></span><span className="grow"><span className="t">Cambiar el total o el concepto</span></span><Icon n="chev" c="s chev" /></button>
     </div>
     <p className="sec-f">No es una factura fiscal. Si el huésped la pide, Administración la emite en su sistema autorizado.</p>

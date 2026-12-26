@@ -57,7 +57,7 @@ echo "Migraciones aplicadas ahora: $aplicadas"
 # ---------- 3. Pruebas (se deshacen solas; terminan siempre con un mensaje «PRUEBAS …») ----------
 fallo=0
 # prueba:migración que necesita
-for par in registro_pago:0017 solicitudes:0019 portal_huesped:0020 cierres:0027 presupuesto:0026 casa:0028 limpieza:0030 cotizacion:0032 borrar_prueba:0033 cambiar_fechas:0034 abonos:0035 verificacion:0036 despedir:0037 gastos:0038 inventario:0039 nomina:0040 menu:0041 menu_compras:0042 menu_elige:0043; do
+for par in registro_pago:0017 solicitudes:0019 portal_huesped:0020 cierres:0027 presupuesto:0026 casa:0028 limpieza:0030 cotizacion:0032 borrar_prueba:0033 cambiar_fechas:0034 abonos:0035 verificacion:0036 despedir:0037 gastos:0038 inventario:0039 nomina:0040 menu:0041 menu_compras:0042 menu_elige:0043 ficha_de_antes:0044; do
   t=${par%%:*}; m=${par##*:}
   f="$DIR/supabase/tests/$t.sql"
   [ -f "$f" ] || continue

@@ -25,7 +25,7 @@ const TX = {
     personas: "personas", plan: "Plan", plans: { esencial: "Experiencia Esencial", plena: "Experiencia Plena" },
     desde: "desde las 3:00 PM", hasta: "hasta las 11:00 AM",
     paso: "Paso", p1: "Ficha de registro", p1d: "Los datos de quienes se quedan en la casa, la comida y la firma de las normas. Te toma unos 5 minutos y te ahorra el papeleo al llegar.",
-    p1pend: "Pendiente", p1parte: "La empezaste: sigue donde ibas", p1ok: "Firmada el",
+    p1pend: "Pendiente", p1parte: "La empezaste: sigue donde ibas", p1antes: "Ya tiene tus datos de la última visita: revísala y fírmala", p1ok: "Firmada el",
     llenar: "Llenar la ficha", seguir: "Seguir con la ficha", ver: "Ver o corregir la ficha",
     p2: "Tu estadía", p2lock: "Se abre cuando firmes la ficha.",
     horarios: "Horarios", hIn: "Check-in desde las 3:00 PM", hOut: "Check-out hasta las 11:00 AM", hServ: "El equipo te atiende de 7:30 AM a 9:30 PM",
@@ -45,7 +45,7 @@ const TX = {
     personas: "guests", plan: "Plan", plans: { esencial: "Essential Experience", plena: "Full Experience" },
     desde: "from 3:00 PM", hasta: "by 11:00 AM",
     paso: "Step", p1: "Registration form", p1d: "Who's staying at the house, food preferences and your signature on the house rules. It takes about 5 minutes and saves you the paperwork on arrival.",
-    p1pend: "To do", p1parte: "You started it: pick up where you left off", p1ok: "Signed on",
+    p1pend: "To do", p1parte: "You started it: pick up where you left off", p1antes: "It already has your details from last time: check it and sign", p1ok: "Signed on",
     llenar: "Fill in the form", seguir: "Continue the form", ver: "View or edit the form",
     p2: "Your stay", p2lock: "Opens once you sign the form.",
     horarios: "Times", hIn: "Check-in from 3:00 PM", hOut: "Check-out by 11:00 AM", hServ: "Our team is available 7:30 AM to 9:30 PM",
@@ -184,7 +184,7 @@ function Dentro({ t, lang, d, abrirFicha, salir, elegir }) {
         <li className={`mr-step ${firmada ? "done" : "now"}`}>
           <div className="mr-step-n" aria-hidden="true">{firmada ? "✓" : "1"}</div>
           <div className="mr-step-b">
-            <p className="eyebrow">{t.paso} 1 · <span className={`mr-tag ${firmada ? "ok" : ""}`}>{firmada ? `${t.p1ok} ${firmada}` : empezada ? t.p1parte : t.p1pend}</span></p>
+            <p className="eyebrow">{t.paso} 1 · <span className={`mr-tag ${firmada ? "ok" : ""}`}>{firmada ? `${t.p1ok} ${firmada}` : f.de_antes && !(f.partes || []).length ? t.p1antes : empezada ? t.p1parte : t.p1pend}</span></p>
             <h2>{t.p1}</h2>
             <p>{t.p1d}</p>
             <button type="button" className={`btn ${firmada ? "btn-ghost" : "btn-primary"}`} onClick={abrirFicha}>{firmada ? t.ver : empezada ? t.seguir : t.llenar}</button>
