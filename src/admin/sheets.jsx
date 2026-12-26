@@ -1,6 +1,7 @@
 import { GastoSheet, CajaSheet, CategoriaSheet, MovSheet } from "./gastos.jsx";
 import { ItemSheet, NuevoItemSheet } from "./inventario.jsx";
 import { PersonaSheet, PrestamoSheet, PagoNominaSheet, FijoSheet } from "./nomina.jsx";
+import { PlatoSheet, RecetaSheet, MenuEstadiaSheet } from "./menuestadia.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
@@ -393,6 +394,7 @@ export function ResSheet({ id }) {
       {["direccion","recepcion"].includes(role) && ["confirmada","cancelada"].includes(r.state) && <button className="row press" onClick={() => openSheet("fechas", { id: r.id })}><span className="ico"><Icon n="calendario" c="s" w="f" /></span><span className="grow"><span className="t">{r.state === "cancelada" ? "Reactivar con otras fechas" : "Cambiar fechas"}</span><span className="st">{r.state === "cancelada" ? "Lo que pagó vuelve a ser de una reserva activa" : "Lo pagado sigue con la reserva"}</span></span><Icon n="chev" c="s chev" /></button>}
       {role === "direccion" && r.state === "cancelada" && r.paid > 0 && <button className="row press" onClick={() => openSheet("devol", { id: r.id })}><span className="ico"><Icon n="swap" c="s" w="f" /></span><span className="grow"><span className="t">Se le devolvió dinero</span><span className="st">Tiene {money(r.paid)} a favor. Lo devuelto deja de contar en Ingresos</span></span><Icon n="chev" c="s chev" /></button>}
     </div></section>}
+    {S.recetas && ["direccion","admin","recepcion","cocina"].includes(role) && ["pre","confirmada","casa","finalizada"].includes(r.state) && <section className="sec"><div className="group"><button className="row press" onClick={() => openSheet("menuEstadia", { res: r.id })}><span className="ico"><Icon n="chef" c="s" w="f" /></span><span className="grow"><span className="t">Menú de la estadía</span><span className="st">{{ borrador: "Cocina lo está armando", por_aprobar: "Por aprobar", aprobado: "Aprobado · PDF para el huésped", devuelto: "Devuelto a Cocina" }[S.menuSt?.[r.id]?.state || "borrador"]}</span></span><Icon n="chev" c="s chev" /></button></div></section>}
     {r.notes && <section className="sec"><div className="sec-h">Lo que nos contó</div><div className="group"><div className="row"><span className="grow" style={{ whiteSpace: "normal" }}>{r.notes}</span></div></div></section>}
     {canMove && ["nueva","conversacion"].includes(r.state) && <section className="sec"><div className="sec-h">Respuestas preparadas</div><div className="group">{TEMPLATES.map(([t, x]) => { const txt = x.replace("{n}", first).replace("{f}", fr); return (
       <div key={t} className="row" style={{ alignItems: "flex-start" }}><span className="grow"><span className="t">{t}</span><span className="st" style={{ whiteSpace: "pre-line", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{txt}</span></span><button className="btn small plain press" onClick={() => copy(txt, toast)}>Copiar</button></div>); })}</div><p className="sec-f">Copia la respuesta y pégala en WhatsApp Business.</p></section>}
@@ -808,6 +810,6 @@ export const SHEETS = {
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],
   gasto: [(p, S) => p.fijo ? `Pagar ${(S.fijos || []).find(f => f.id === p.fijo)?.name || "gasto fijo"}` : ({ asignacion: "Asignar dinero", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", devolucion: "Devolver a la casa" })[p.tipo] || "Anotar gasto", GastoSheet],
   caja: [p => p.tipo === "empleado" ? "Nueva caja del equipo" : "Nueva cuenta de la casa", CajaSheet], categoria: ["Nueva categoría", CategoriaSheet], mov: ["Movimiento", MovSheet],
-  reporte: ["Reporte del mes", ReporteSheet], recibo: ["Recibo de pago", ReciboSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
+  reporte: ["Reporte del mes", ReporteSheet], recibo: ["Recibo de pago", ReciboSheet], plato: ["Elegir plato", PlatoSheet], receta: [(p, S) => p.id ? "Plato" : "Nuevo plato", RecetaSheet], menuEstadia: ["Menú de la estadía", MenuEstadiaSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
   persona: [p => p.id ? "Persona" : "Agregar a la nómina", PersonaSheet], prestamo: ["Préstamo o adelanto", PrestamoSheet], pagoNom: ["Pagar sueldo", PagoNominaSheet], fijo: [p => p.id ? "Gasto fijo" : "Nuevo gasto fijo", FijoSheet]
 };

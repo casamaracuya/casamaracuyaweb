@@ -876,3 +876,45 @@ export function ReciboSheet({ id }) {
     <p className="sec-f">En el teléfono se abre Compartir para mandárselo por WhatsApp.</p>
   </div>;
 }
+
+/* =================== Menú de la estadía (para el huésped) =================== */
+// d: { nombre, plan, personas, llegada, salida, dias: [{ fecha, items: [{ comida, plato, desc }] }] }. Sin precios.
+export function estadiaSpec(d) {
+  const blocks = [
+    { key: "who", gap: 56, el: <section className="dz-who">
+      <div><div className="dz-eyebrow">Preparado para</div><div className="name">{amp(d.nombre)}</div><small className="rp-sub">{d.plan}</small></div>
+      <div className="dz-boxes">
+        <div><div className="dz-eyebrow">Estadía</div><b>{frange(d.llegada, d.salida)}</b><small>{parse(d.salida).getFullYear()}</small></div>
+        <div><div className="dz-eyebrow">Personas</div><b>{d.personas}</b><small>a la mesa</small></div>
+      </div></section> },
+    { key: "intro", gap: 26, el: <p className="es-intro">Cocinamos cada día con ingredientes frescos de la costa. Si algo cambia en sus gustos o alergias, avísennos y lo ajustamos.</p> },
+    // Cada plato es su propio bloque: un día largo puede seguir en la hoja siguiente, y el título del día nunca queda solo.
+    ...d.dias.flatMap((x, i) => {
+      const f = parse(x.fecha);
+      return [{ key: x.fecha, gap: i ? 18 : 26, keep: true, el: <div className="es-dh"><span className="es-dn">{cap(DIAL[f.getDay()])} <em>{f.getDate()} de {MESL[f.getMonth()]}</em></span><span className="rule" /></div> },
+        ...x.items.map((it, j) => ({ key: `${x.fecha}-${it.comida}`, gap: 0, el: <div className={`es-it ${j === x.items.length - 1 ? "last" : ""}`}><span className="es-c">{it.comida}</span><div><div className="es-p">{it.plato}</div>{it.desc && <div className="es-d">{it.desc}</div>}</div></div> }))];
+    }),
+  ];
+  const shell = (p, total, children) => <div className="dz rp" key={p}>
+    <Frame /><Horizon />
+    <header className="dz-bhead">
+      <img src="/logo/logo-dorado.svg" alt="Maracuyá · Relaxing Getaway" />
+      <div className="r"><div className="dz-eyebrow">Su estadía en la casa</div><h1>Me<em>nú</em></h1><div className="issued">{frange(d.llegada, d.salida)}</div></div>
+    </header>
+    <div className="dz-fill" data-fit style={p > 0 ? { marginTop: 44 } : undefined}>{children}</div>
+    <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Adícora, Falcón · Ingredientes frescos y locales{hoja(p, total)}</p></footer>
+  </div>;
+  return { shell, blocks, cls: "rp" };
+}
+export function EstadiaPdf({ d }) {
+  useDocFonts();
+  const { toast } = useMC();
+  const holder = useRef();
+  const P = usePaged(estadiaSpec(d));
+  const download = () => printDoc(holder.current, `Menu ${d.nombre} - ${frange(d.llegada, d.salida)}`, toast).catch(e => { console.error("PDF", e); toast("No se pudo armar el PDF. Inténtalo de nuevo."); });
+  return <>
+    <Sheets P={P} holder={holder} overMsg="El menú no cupo en dos hojas." />
+    <div className="btns"><button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Menú en PDF</button></div>
+    <p className="sec-f">En el teléfono se abre Compartir para mandárselo al huésped por WhatsApp.</p>
+  </>;
+}

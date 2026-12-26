@@ -6,6 +6,7 @@ import { Nomina, Fijos, porPagar, estadoFijo, sueldoPeriodo } from "./nomina.jsx
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
+import { Recetario, MenuPlan, porAprobar, estadoMenu } from "./menuestadia.jsx";
 import { histLine } from "./cobros.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
@@ -116,6 +117,12 @@ export function Hoy() {
     if (pend.length) al.push({ i: "money", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Toca pagar la nómina: ${pend.length} ${pend.length === 1 ? "pago" : "pagos"} · ${money(pend.reduce((x, y) => x + sueldoPeriodo(y.p), 0))}`, s: [...new Set(pend.map(x => x.p.name))].join(", "), to: "nomina" }); }
   (S.fijos || []).filter(f => see(["direccion","admin"]) || f.resp === me?.id).forEach(f => { const e = estadoFijo(S, f);
     if (!e.pago && e.dias <= 3) al.push({ i: "clock", c: e.dias < 0 ? "var(--danger-bg)" : "var(--s-pre-bg)", k: e.dias < 0 ? "var(--danger)" : "var(--s-pre-ink)", t: `${f.name}: ${e.txt.toLowerCase()}`, s: f.approx ? `Aproximado ${f.cur === "VES" ? `Bs. ${Math.round(f.approx).toLocaleString("es-VE")}` : money(f.approx)}` : "Pago fijo del mes", to: "fijos" }); });
+  // Menú de la estadía (0041): a Dirección lo que espera su aprobación; a Cocina lo devuelto y lo que falta armar.
+  if (S.recetas && see(["direccion"])) porAprobar(S).forEach(r => al.push({ i: "chef", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Menú por aprobar: ${G(r.g).name}`, s: `${frange(r.in, r.out)} · ${r.people} personas`, on: () => openSheet("menuEstadia", { res: r.id }) }));
+  if (S.recetas && see(["cocina"])) act.filter(r => ["confirmada", "casa"].includes(r.state) && r.out >= TODAY && r.in <= addDays(TODAY, 7)).forEach(r => { const st = estadoMenu(S, r.id);
+    const vacio = !Object.values(S.menuPlan?.[r.id] || {}).some(x => x.receta);
+    if (st === "devuelto") al.push({ i: "chef", c: "var(--danger-bg)", k: "var(--danger)", t: `Dirección devolvió el menú de ${G(r.g).name}`, s: S.menuSt?.[r.id]?.note || "Revisa la nota", to: "cocina" });
+    else if (vacio) al.push({ i: "chef", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Falta armar el menú de ${G(r.g).name}`, s: `Llegan ${rel(r.in)} · ${r.people} personas`, to: "cocina" }); });
   // Tareas sin dueño en tu área.
   if (!["direccion","recepcion"].includes(role)) { const free = S.tasks.filter(t => t.area === role && !t.done && !t.who && t.due <= TODAY).length;
     if (free) al.push({ i: "tareas", c: "var(--arena)", k: "var(--alga)", t: `${free} ${free === 1 ? "tarea sin asignar" : "tareas sin asignar"} en tu área`, s: "Tómala para que el equipo sepa que la tienes", to: "tareas" }); }
@@ -344,16 +351,17 @@ export function Tareas() {
 }
 
 /* ---------- COCINA ---------- */
-function MenuBox({ id, initial }) {
+function MenuBox({ id, initial, ph = "Escribe aquí el menú. Se guarda solo." }) {
   const { act } = useMC(); const [v, setV] = useState(initial || ""); const t = useRef();
   useEffect(() => setV(initial || ""), [initial]);
-  return <textarea id={`menu-${id}`} value={v} placeholder="Escribe aquí el menú. Se guarda solo." onChange={e => { setV(e.target.value); clearTimeout(t.current); const val = e.target.value; t.current = setTimeout(() => act(a => a.setMenu(id, val), null, { quiet: true }), 700); }} />;
+  return <textarea id={`menu-${id}`} value={v} placeholder={ph} onChange={e => { setV(e.target.value); clearTimeout(t.current); const val = e.target.value; t.current = setTimeout(() => act(a => a.setMenu(id, val), null, { quiet: true }), 700); }} />;
 }
 export function Cocina() {
   const { S, act, role } = useMC(); const buy = can(role, "compras");
   const [seg, setSeg] = useState("fichas"); const [nuevo, setNuevo] = useState("");
-  const segs = <Seg value={seg} onChange={setSeg} label="Vista" options={[["fichas", "Fichas"], ["menu", "Menú"], ["compras", "Compras"]]} />;
+  const segs = <Seg value={seg} onChange={setSeg} label="Vista" options={[["fichas", "Fichas"], ["menu", "Menú"], ["recetario", "Recetario"], ["compras", "Compras"]]} />;
   if (seg === "menu") return <><Head title="Cocina" lead="El menú impreso de la mesa. Edítalo, guarda varios para irlos rotando y descárgalo en PDF." />{segs}<section className="sec"><MenuStudio /></section></>;
+  if (seg === "recetario") return <><Head title="Cocina" lead="Los platos de la casa: cada uno una vez, con lo que lleva. De aquí se arma el menú de cada estadía." />{segs}<Recetario /></>;
   if (seg === "compras") {
     const items = S.shopping.slice().sort((a, b) => a.done - b.done);
     return <>
@@ -384,8 +392,10 @@ export function Cocina() {
           if (r.babies) t.push(<span key="bb" className="tag">{r.babies === 1 ? "1 bebé" : `${r.babies} bebés`} menor de 3 años</span>);
           return <>{t.length > 0 && <div className="tags">{t}</div>}
             {r.state !== "casa" && !f.signed && <p className="sec-f" style={{ margin: 0 }}>{f.filled ? "La ficha está a medias." : "Aún no llenan la ficha."} Las alergias y preferencias pueden cambiar cuando la completen.</p>}</>; })()}
-        <label htmlFor={`menu-${r.id}`} className="lbl">Menú de la estadía</label>
-        <MenuBox id={r.id} initial={S.menus[r.id]} />
+        <div className="lbl">Menú de la estadía</div>
+        <MenuPlan r={r} />
+        <label htmlFor={`menu-${r.id}`} className="lbl">{S.recetas ? "Notas del menú" : "Menú de la estadía"}</label>
+        <MenuBox id={r.id} initial={S.menus[r.id]} ph={S.recetas ? "Algo más para esta estadía. Se guarda solo." : undefined} />
       </article>); }) : <div className="group"><Empty icon="cocina">No hay estadías próximas.</Empty></div>}</div>
   </>;
 }
