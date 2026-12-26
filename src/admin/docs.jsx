@@ -718,3 +718,96 @@ export function MenuStudio() {
     </div>
   </div>;
 }
+
+/* =================== Reporte del mes (para Dirección) =================== */
+// Una o dos hojas con lo que pasó en el mes: ingresos, gastos, ganancia, ocupación, estadías,
+// lo que falta por cobrar, nómina, dinero del equipo y daños del inventario.
+const pad2 = n => String(n).padStart(2, "0");
+export function buildReport(S, y, mo) {
+  const pre = `${y}-${pad2(mo + 1)}`;
+  const mesDe = (k) => { const d = new Date(y, mo + k, 1); return { y: d.getFullYear(), mo: d.getMonth(), pre: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}` }; };
+  const nightsIn = (yy, mm) => { const days = new Date(yy, mm + 1, 0).getDate(); let n = 0;
+    for (let d = 1; d <= days; d++) { const s = `${yy}-${pad2(mm + 1)}-${pad2(d)}`; if (S.reservas.some(r => ["confirmada", "casa", "finalizada"].includes(r.state) && r.in <= s && s < r.out)) n++; }
+    return { days, n }; };
+  const cash = p => (S.payments || []).filter(x => x.date.startsWith(p)).reduce((s, x) => s + x.amount, 0);
+  const gastosDe = p => (S.movs || []).filter(m => m.type === "gasto" && m.date.startsWith(p));
+  const fin = c => { const ing = cash(c.pre), gas = gastosDe(c.pre).reduce((s, m) => s + m.usd, 0); return { ...c, ing, gas, gan: ing - gas }; };
+  const meses = [-5, -4, -3, -2, -1, 0].map(k => fin(mesDe(k)));
+  const A = meses[5], P = meses[4];
+  const { days, n } = nightsIn(y, mo);
+  const g = gastosDe(pre); const porCat = {}; g.forEach(m => { const k = S.cats?.[m.cat]?.parent || m.cat; porCat[k] = (porCat[k] || 0) + m.usd; });
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: S.cats?.[k]?.name || k || "Sin categoría", v, pct: A.gas ? Math.round(v / A.gas * 100) : 0 }));
+  const fin0 = `${y}-${pad2(mo + 1)}-${pad2(days)}`, ini = `${pre}-01`;
+  const estadias = S.reservas.filter(r => ["confirmada", "casa", "finalizada"].includes(r.state) && r.in <= fin0 && r.out > ini).sort((a, b) => a.in < b.in ? -1 : 1)
+    .map(r => ({ name: S.guests[r.g]?.name || "—", fechas: frange(r.in, r.out), people: r.people, total: r.total || 0, debe: Math.max(0, (r.total || 0) - (r.paid || 0)), plan: PLAN[r.plan]?.short || "" }));
+  const porCobrar = S.reservas.filter(r => ["confirmada", "casa"].includes(r.state)).reduce((s, r) => s + Math.max(0, (r.total || 0) - (r.paid || 0)), 0);
+  const aportes = (S.movs || []).filter(m => m.type === "inyeccion" && m.date.startsWith(pre)).reduce((s, m) => s + m.usd, 0);
+  const nominaMes = (S.nom?.pays || []).filter(x => x.to.startsWith(pre)).reduce((s, x) => s + x.net, 0);
+  const prestamos = (S.nom?.loans || []).reduce((s, l) => s + l.left, 0);
+  const danos = (S.invMovs || []).filter(m => ["perdida", "dano"].includes(m.type) && new Date(m.at).toISOString().startsWith(pre))
+    .map(m => { const it = (S.inv || []).find(i => i.id === m.item); return { what: `${m.type === "dano" ? "Dañado" : "Falta"}: ${fmtN(Math.abs(m.qty))} ${it?.name || ""}`, note: m.note }; });
+  return { y, mo, mes: `${cap(MESL[mo])} ${y}`, meses, A, P, nights: n, days, occ: Math.round(n / days * 100), cats, estadias, porCobrar, aportes, nominaMes, prestamos, danos, emitido: TODAY };
+}
+const usd = v => `${v < 0 ? "− " : ""}$ ${fmtN(Math.round(Math.abs(v)))}`;
+export function reportSpec(R) {
+  const sec = (k, a, b, gap = 24) => ({ key: k, gap, keep: true, el: <div className="dz-sec"><h2>{a} <em>{b}</em></h2><span className="rule" /></div> });
+  const c6 = { gridTemplateColumns: "minmax(0,1fr) 120px 120px 120px" };
+  const blocks = [
+    { key: "res", gap: 56, el: <section className="dz-who rp-who">
+      <div><div className="dz-eyebrow">Ganancia del mes</div><div className={`rp-big ${R.A.gan < 0 ? "neg" : ""}`}>{usd(R.A.gan)}</div>
+        <small className="rp-sub">{cap(MESL[R.P.mo])} cerró en {usd(R.P.gan)}</small></div>
+      <div className="dz-boxes">
+        <div><div className="dz-eyebrow">Ingresos</div><b>{usd(R.A.ing)}</b><small>pagos de reservas</small></div>
+        <div><div className="dz-eyebrow">Gastos</div><b>{usd(R.A.gas)}</b><small>{R.cats.length ? `${R.cats.length} categorías` : "sin gastos anotados"}</small></div>
+        <div><div className="dz-eyebrow">Ocupación</div><b>{R.occ} %</b><small>{R.nights} de {R.days} noches</small></div>
+      </div></section> },
+    ...(R.A.gas === 0 ? [{ key: "aviso", gap: 10, el: <p className="dz-note">Este mes no tiene gastos anotados en el panel: la ganancia real será menor.</p> }] : []),
+    sec("h6", "Últimos", "seis meses"),
+    { key: "t6h", gap: 12, keep: true, el: <div className="dz-tr h" style={c6}><span className="dz-eyebrow">Mes</span><span className="n dz-eyebrow">Ingresos</span><span className="n dz-eyebrow">Gastos</span><span className="n dz-eyebrow">Ganancia</span></div> },
+    ...R.meses.map((m, i) => ({ key: `m${i}`, keep: i < 5, el: <div className={`dz-tr ${i === 5 ? "last rp-on" : ""}`} style={c6}><span>{cap(MESL[m.mo])} {m.y}</span>
+      <span className="n">{usd(m.ing)}</span><span className="n">{usd(m.gas)}</span><span className={`n ${m.gan < 0 ? "rp-neg" : ""}`}><b>{usd(m.gan)}</b></span></div> })),
+    ...(R.cats.length ? [sec("hc", "En qué se fue", "el dinero"),
+      ...R.cats.map((c, i) => ({ key: `c${i}`, gap: i ? 0 : 12, el: <div className="dz-calc rp-cat"><span>{c.name}<i style={{ "--w": `${c.pct}%` }} /></span><span className="n">{usd(c.v)} <small>· {c.pct} %</small></span></div> })),
+      { key: "ct", el: <div className="dz-calc tot"><span>Total de gastos</span><span className="n">{usd(R.A.gas)}</span></div> }] : []),
+    sec("he", "Estadías", "del mes"),
+    ...(R.estadias.length ? R.estadias.map((e, i) => ({ key: `e${i}`, gap: i ? 0 : 12, keep: i < R.estadias.length - 1 && i < 1, el: <div className={`dz-tr ${i === R.estadias.length - 1 ? "last" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) 150px 110px 110px" }}>
+      <span><b>{e.name}</b> <small className="rp-muted">· {e.people} pers. · {e.plan}</small></span><span>{e.fechas}</span><span className="n">{usd(e.total)}</span><span className={`n ${e.debe ? "rp-debe" : "rp-muted"}`}>{e.debe ? `Falta ${usd(e.debe)}` : "Pagada"}</span></div> }))
+      : [{ key: "e0", gap: 12, el: <p className="dz-note">No hubo estadías este mes.</p> }]),
+    sec("hd", "Dinero", "y equipo"),
+    { key: "din", gap: 12, el: <div className="rp-grid">
+      <div><div className="dz-eyebrow">Por cobrar</div><b>{usd(R.porCobrar)}</b><small>saldos de reservas confirmadas</small></div>
+      <div><div className="dz-eyebrow">Nómina pagada</div><b>{usd(R.nominaMes)}</b><small>sueldos de este mes</small></div>
+      <div><div className="dz-eyebrow">Préstamos</div><b>{usd(R.prestamos)}</b><small>lo que el equipo le debe a la casa</small></div>
+      <div><div className="dz-eyebrow">Aportes de Dirección</div><b>{usd(R.aportes)}</b><small>no suman a la ganancia</small></div>
+    </div> },
+    ...(R.danos.length ? [sec("hi", "Inventario:", "faltantes y daños"),
+      ...R.danos.slice(0, 10).map((d, i) => ({ key: `d${i}`, gap: i ? 2 : 12, el: <p className="dz-note"><b>{d.what}</b>{d.note ? ` · ${d.note}` : ""}</p> }))] : []),
+  ];
+  const shell = (p, total, children) => <div className="dz rp" key={p}>
+    <Frame />
+    {p === 0 ? <><Horizon /><header className="dz-bhead">
+      <img src="/logo/logo-dorado.svg" alt="Maracuyá · Relaxing Getaway" />
+      <div className="r"><div className="dz-eyebrow">Reporte del mes · uso interno</div><h1>{cap(MESL[R.mo]).slice(0, -3)}<em>{MESL[R.mo].slice(-3)}</em> {R.y}</h1><div className="issued">Emitido el {longDate(R.emitido)} · montos en dólares</div></div>
+    </header></> : <header className="dz-chead"><img src="/logo/logo-dorado.svg" alt="Maracuyá" /><div className="r"><div className="dz-eyebrow">Reporte del mes · continuación</div><b>{R.mes}</b></div></header>}
+    <div className="dz-fill" data-fit>{children}</div>
+    <footer className="dz-foot"><div className="line"><span className="dz-seal"><img src="/logo/simbolo.svg" alt="" /></span></div><p>Casa Maracuyá · Reporte de {R.mes} · Confidencial{hoja(p, total)}</p></footer>
+  </div>;
+  return { shell, blocks, cls: "rp" };
+}
+export function ReporteSheet() {
+  useDocFonts();
+  const { S, toast } = useMC();
+  const [k, setK] = useState(0);
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + k);
+  const R = buildReport(S, d.getFullYear(), d.getMonth());
+  const P = usePaged(reportSpec(R));
+  const holder = useRef();
+  const download = () => printDoc(holder.current, `Reporte Casa Maracuyá - ${R.mes}`, toast).catch(e => { console.error("PDF", e); toast("No se pudo armar el PDF. Inténtalo de nuevo."); });
+  return <div className="form">
+    <div className="dh-mes-nav rp-nav"><button type="button" className="press" onClick={() => setK(k - 1)} aria-label="Mes anterior"><Icon n="chevL" c="s" /></button>
+      <span>{R.mes}</span><button type="button" className="press" onClick={() => setK(k + 1)} disabled={k >= 0} aria-label="Mes siguiente"><Icon n="chev" c="s" /></button></div>
+    <Sheets P={P} holder={holder} overMsg="Algo no cupo en la hoja." />
+    <div className="btns"><button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button></div>
+    <p className="sec-f">En el teléfono se abre Compartir para mandarlo por WhatsApp. Es de uso interno: lleva ganancias y nómina.</p>
+  </div>;
+}

@@ -501,7 +501,7 @@ function NumbersTable({ head, rows }) {
 /* ---------- REPORTES ---------- */
 const DOW = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export function Reportes() {
-  const { S } = useMC();
+  const { S, role, openSheet } = useMC();
   const [y, setY] = useState(T0.getFullYear());
   const Y = String(y);
   const sold = S.reservas.filter(r => SOLD.includes(r.state));
@@ -535,6 +535,7 @@ export function Reportes() {
   return <>
     <Head title="Reportes" lead="Ingresos y ocupación del año, para decidir cuándo sacar promociones.">
       <div className="stats"><div className="stat"><b>{money(total)}</b><span>ingresos en {y}</span></div><div className="stat"><b>{nightsY}</b><span>noches vendidas</span></div><div className="stat"><b>{occ == null ? "—" : <>{occ}<small>%</small></>}</b><span>ocupación{y === T0.getFullYear() ? " hasta hoy" : ""}</span></div></div></Head>
+    {["direccion","admin"].includes(role) && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain press" onClick={() => openSheet("reporte")}><Icon n="receipt" w="f" />Reporte del mes en PDF</button></div>}
     <div className="year-nav"><button className="icon-btn press" onClick={() => setY(y - 1)} aria-label="Año anterior"><Icon n="chevL" c="s" /></button><b>{y}</b><button className="icon-btn press" onClick={() => setY(y + 1)} disabled={y >= T0.getFullYear() + 1} aria-label="Año siguiente"><Icon n="chev" c="s" /></button></div>
 
     {tips.length > 0 && <section className="sec"><div className="sec-h">Ideas para promociones</div><div className="group">{tips.map((t, i) => <div key={i} className="row" style={{ alignItems: "flex-start" }}><span className="ico" style={{ background: "var(--sol)", color: "var(--alga)" }}><Icon n="sparkle" c="s" w="f" /></span><span className="grow" style={{ whiteSpace: "normal", fontWeight: 600 }}>{t}</span></div>)}</div></section>}
