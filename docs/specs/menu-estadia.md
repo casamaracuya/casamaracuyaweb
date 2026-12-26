@@ -111,3 +111,63 @@ Hoy, en Cocina → Fichas, cada reserva tiene una caja de texto libre llamada «
 - [x] Reaprobar no repite lo ya comprado.
 - [x] Servido baja el inventario una sola vez, sin quedar negativo, ligado a la estadía.
 - [x] Recepción no marca servido, y nadie escribe compras automáticas o «servido» directo en las tablas.
+
+---
+
+# Parte 3: el huésped elige su menú (migración 0043_menu_elige.sql)
+
+## Decisiones de Daniel
+- En «Mi reserva» el huésped ve **todo su menú** día por día y, en las comidas que Cocina dejó abiertas, **elige**.
+- Lo ve **solo cuando Dirección aprobó** el menú.
+- Puede elegir **hasta las 6 PM (hora de Venezuela) del día anterior** a cada comida.
+- Si no elige a tiempo, **Cocina decide**: queda la primera opción para todos, marcada para que Cocina la cambie si quiere.
+
+## Cómo funciona
+- **Panel, al elegir el plato:**
+  - Nuevo interruptor «Que el huésped elija», con 2 a 4 platos del recetario de esa misma comida.
+  - El plato de la comida queda en la primera opción mientras tanto, así las compras y el «Servido» siguen funcionando igual.
+  - Elegir o cambiar las opciones cuenta como cambio del menú: si estaba aprobado, vuelve a «por aprobar».
+- **«Mi reserva» (paso 2, después de firmar la ficha):** una tarjeta nueva, «Tu menú», con:
+  - Cada día y sus comidas: nombre del plato, descripción y «lleva mariscos / lácteos…».
+  - En las comidas abiertas: las opciones, con un contador por opción («Arepas 2 · Empanadas 1 · Omelette 1»). La suma tiene que dar las personas de la reserva.
+  - Lo que diga «Elige hasta el vie 25 a las 6 PM». Después del plazo, muestra lo que eligió o «Lo elige la cocina».
+  - Sin precios. Los nombres de los platos van en español también en la versión en inglés; el resto de la tarjeta, traducido.
+- **Lo que pasa cuando elige:**
+  - El plato de esa comida pasa a ser la opción con más votos.
+  - Las compras de la estadía se recalculan con lo elegido: cada plato por la cantidad de personas que lo pidieron ÷ 4.
+  - El menú sigue aprobado, porque elige entre opciones que Dirección ya vio.
+- **Panel, después:**
+  - La casilla muestra lo elegido («Arepas ×2 · Empanadas ×1 · Omelette ×1»), o «Sin elegir: va la primera» cuando venció el plazo.
+  - El «Servido» propone las cantidades según lo elegido.
+  - El PDF muestra lo elegido, o «A elegir: A, B o C» mientras no haya elegido.
+
+## Base de datos (0043)
+- **`menu_plan`:** se suman las columnas `opciones uuid[]` (2 a 4, de la misma comida), `elegido jsonb` ([{receta_id, cuantos}]) y `elegido_en`.
+- **`poner_plato`:** acepta `opciones`. Valida que sean entre 2 y 4, activas y de esa comida. Deja `receta_id` en la primera y borra lo elegido.
+- **`portal_datos`:** agrega `menu` solo si el menú está aprobado (días, comidas, platos, alérgenos, opciones, lo elegido, el plazo y si está abierta). No incluye notas internas ni avisos de alergia.
+- **`portal_elegir(codigo, apellido, p)`:**
+  - Entra igual que la ficha, con los mismos límites de intentos.
+  - Valida que el menú esté aprobado, que esa comida esté abierta y dentro del plazo, que cada plato esté entre las opciones, que las cantidades sean 0 o más y que sumen las personas.
+  - Guarda, pone el plato con más votos y recalcula las compras.
+- **`compras_menu`:** usa lo elegido cuando existe.
+- **Pruebas** en `supabase/tests/menu_elige.sql`:
+  - sin aprobar no se ve ni se elige;
+  - fuera de plazo no;
+  - un plato que no está entre las opciones no;
+  - una suma que no cuadra no;
+  - un código o apellido equivocado no;
+  - el plato con más votos queda;
+  - las compras se recalculan;
+  - el panel no recibe notas internas;
+  - cambiar las opciones vuelve a «por aprobar» y borra lo elegido.
+
+## Fuera de esta parte
+- Que el huésped escriba platos libres o pida cambios (para eso sigue el WhatsApp).
+- Avisarle por WhatsApp que ya puede elegir: Recepción le manda el enlace de «Mi reserva» como siempre.
+
+## Criterios de aceptación
+- [ ] Con el menú aprobado, «Mi reserva» muestra el menú y las comidas abiertas; sin aprobar, no aparece la tarjeta.
+- [ ] El huésped elige con contadores que suman las personas, y lo ve guardado al volver a entrar.
+- [ ] Después de las 6 PM del día anterior ya no puede cambiar esa comida.
+- [ ] Cocina ve lo elegido en la casilla, y Compras cambia según lo elegido.
+- [ ] Se ve bien en celular, en español y en inglés.

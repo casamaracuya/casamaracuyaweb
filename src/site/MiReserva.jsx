@@ -3,7 +3,8 @@ import "./site.css";
 import { usePrefs, PageHeader, PageFooter, EMAIL, WA_URL } from "./shared.jsx";
 import { PATHS } from "./paths.js";
 import { MAPS_URL } from "../lib/contacto.js";
-import { portalEntrar, portalGuardarFicha, portalFirmar } from "../lib/api.js";
+import { portalEntrar, portalGuardarFicha, portalFirmar, portalElegir } from "../lib/api.js";
+import TuMenu from "./TuMenu.jsx";
 import Ficha from "./Ficha.jsx";
 
 // «Mi reserva»: el apartado del cliente (SPEC-portal-huesped.md). Entra con el código
@@ -107,6 +108,12 @@ export default function MiReserva({ lang = "es" }) {
     if (r?.ok) setD(r);
     return r;
   };
+  const elegir = async (fecha, comida, elegido) => {
+    const s = leer() || { c: codigo, a: apellido };
+    const r = await portalElegir(s.c, s.a, { fecha, comida, elegido });
+    if (r?.ok) setD(r);
+    return r;
+  };
   const salir = () => { guardar(null); setD(null); setApellido(""); setEstado("inicio"); setVista("inicio"); };
 
   return (
@@ -118,7 +125,7 @@ export default function MiReserva({ lang = "es" }) {
             ? <Entrada t={t} codigo={codigo} setCodigo={setCodigo} apellido={apellido} setApellido={setApellido} enviar={enviar} error={error} entrando={estado === "entrando"} />
             : vista === "ficha"
               ? <Ficha lang={p.lang} d={d} guardarParte={guardarParte} volver={() => { setVista("inicio"); window.scrollTo(0, 0); }} />
-              : <Dentro t={t} lang={p.lang} d={d} abrirFicha={() => setVista("ficha")} salir={salir} />}
+              : <Dentro t={t} lang={p.lang} d={d} abrirFicha={() => setVista("ficha")} salir={salir} elegir={elegir} />}
         </div>
       </main>
       <PageFooter t={p.t} lang={p.lang} />
@@ -153,7 +160,7 @@ function Entrada({ t, codigo, setCodigo, apellido, setApellido, enviar, error, e
   );
 }
 
-function Dentro({ t, lang, d, abrirFicha, salir }) {
+function Dentro({ t, lang, d, abrirFicha, salir, elegir }) {
   const r = d.reserva, f = d.ficha;
   const locale = lang === "en" ? "en-US" : "es-VE";
   const fecha = s => new Date(s + "T00:00:00Z").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
@@ -189,12 +196,13 @@ function Dentro({ t, lang, d, abrirFicha, salir }) {
             <p className="eyebrow">{t.paso} 2</p>
             <h2>{t.p2}</h2>
             {!firmada ? <p>{t.p2lock}</p> : (
+              <>{d.menu && <TuMenu lang={lang} menu={d.menu} personas={r.personas} elegir={elegir} />}
               <div className="mr-grid">
                 <article className="mr-card"><h3>{t.horarios}</h3><ul className="mr-list"><li>{t.hIn}</li><li>{t.hOut}</li><li>{t.hServ}</li></ul></article>
                 <article className="mr-card"><h3>{t.llegar}</h3><p>{t.llegarD}</p><a className="btn btn-ghost" href={MAPS_URL} target="_blank" rel="noopener noreferrer">{t.maps}</a></article>
                 {r.comprobante && <article className="mr-card"><h3>{t.comprobante}</h3><p>{t.comprobanteD}</p><a className="btn btn-ghost" href={`/comprobante?c=${r.comprobante}`}>{t.verComp}</a></article>}
                 <article className="mr-card"><h3>{t.normas}</h3><p>{t.normasD}</p><a className="btn btn-ghost" href={PATHS.normas[lang]}>{t.verNormas}</a></article>
-              </div>
+              </div></>
             )}
           </div>
         </li>

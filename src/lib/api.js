@@ -136,7 +136,7 @@ const real = {
     const [rc, mr, mp] = await Promise.all([supabase.from("recetas").select("*").order("nombre"), supabase.from("menu_reglas").select("*"), supabase.from("menu_plan").select("*")]);
     S.recetas = rc.error ? null : rc.data.map(r => ({ id: r.id, name: r.nombre, desc: r.descripcion || "", meal: r.comida, alerg: r.alergenos || [], ing: r.ingredientes || [], active: r.activa }));
     S.menuRules = {}; (mr.error ? [] : mr.data).forEach(x => { (S.menuRules[x.plan] ||= {})[x.dia] = x.comidas || []; });
-    S.menuPlan = {}; (mp.error ? [] : mp.data).forEach(x => { (S.menuPlan[x.reserva_id] ||= {})[`${x.fecha}|${x.comida}`] = { receta: x.receta_id, note: x.nota || "", served: ms(x.servido_en) }; });
+    S.menuPlan = {}; (mp.error ? [] : mp.data).forEach(x => { (S.menuPlan[x.reserva_id] ||= {})[`${x.fecha}|${x.comida}`] = { receta: x.receta_id, note: x.nota || "", served: ms(x.servido_en), opts: x.opciones || null, chosen: Array.isArray(x.elegido) && x.elegido.length ? x.elegido : null, chosenAt: ms(x.elegido_en) }; });
     (tf.data || []).forEach(t => S.rates[t.clave] = t.monto == null ? "" : String(t.monto));
     // 0035: la tasa BCV del euro más reciente. Si no es de hoy, se le pide al BCV (función tasa-bcv) sin esperar.
     const tz = await supabase.from("tasas").select("fecha,eur,usd,fuente,actualizada").lte("fecha", hoyVE()).order("fecha", { ascending: false }).limit(1);
@@ -426,6 +426,12 @@ export async function portalEntrar(codigo, apellido) {
 export async function portalGuardarFicha(codigo, apellido, parte, datos) {
   if (!supabase) throw new Error("Sin conexión con la base de datos");
   return ok(await supabase.rpc("portal_guardar_ficha", { p_codigo: codigo, p_apellido: apellido, p_parte: parte, p: datos }));
+}
+
+// El huésped elige una comida abierta de su menú (0043). Devuelve lo mismo que portalEntrar, o {ok:false, error}.
+export async function portalElegir(codigo, apellido, datos) {
+  if (!supabase) throw new Error("Sin conexión con la base de datos");
+  return ok(await supabase.rpc("portal_elegir", { p_codigo: codigo, p_apellido: apellido, p: datos }));
 }
 
 // Firma la ficha (normas + firma con el dedo). Devuelve lo mismo que portalEntrar, o {ok:false, error}.
