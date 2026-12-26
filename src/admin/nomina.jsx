@@ -75,9 +75,9 @@ export function Nomina() {
 
     {(S.nom?.pays || []).length > 0 && <section className="sec"><div className="sec-h"><h2>Pagos</h2></div>
       <div className="group dh-list">{(S.nom.pays || []).slice(0, 20).map(x => { const p = (S.nom.people || []).find(y => y.id === x.person); const cut = x.cuts.reduce((s, c) => s + +c.monto, 0);
-        return <button key={x.id} className="row press" onClick={() => x.mov && openSheet("mov", { id: x.mov })}>
+        return <button key={x.id} className="row press" onClick={() => openSheet("recibo", { id: x.id })}>
           <span className="grow"><span className="t">{p?.name || "—"}</span><span className="st">{rango(x.from, x.to)}{cut ? ` · descuentos ${money(cut)}` : ""}{x.adj ? ` · ${x.adj > 0 ? "+" : "−"}${money(Math.abs(x.adj))} ${x.why}` : ""}</span></span>
-          <span className="dh-r"><b>{money(x.net)}</b><small>pagado</small></span></button>; })}</div></section>}
+          <span className="dh-r"><b>{money(x.net)}</b><small>Ver recibo</small></span></button>; })}</div></section>}
   </>;
 }
 

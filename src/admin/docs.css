@@ -284,3 +284,9 @@ textarea.ed-in{resize:vertical; min-height:64px; line-height:1.4}
 .rp-grid b{display:block; font:400 17px/1.2 var(--dz-serif); margin-top:6px; white-space:nowrap}
 .rp-grid small{display:block; font-size:9.5px; color:var(--dz-ink2); margin-top:5px}
 .rp-grid .dz-eyebrow{font-size:8.5px; letter-spacing:.2em}
+/* Recibo de nómina */
+.rc-det .dz-calc{padding:8px 0; border-bottom:1px solid var(--dz-line); font-size:13px}
+.rc-det .dz-calc.tot{border-top:1.3px solid var(--dz-ink); border-bottom:0; font-size:14px; padding-top:10px}
+.rc-firmas{display:grid; grid-template-columns:1fr 1fr; gap:60px}
+.rc-firmas .rule{display:block; border-top:1px solid var(--dz-ink); margin-bottom:8px}
+.rc-firmas small{font-size:10.5px; color:var(--dz-ink2)}
