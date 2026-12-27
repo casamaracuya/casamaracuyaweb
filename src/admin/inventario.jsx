@@ -15,6 +15,22 @@ export const und = (q, u) => Number(q) === 1 || ["kg", "g"].includes(u) ? u : u 
 const MOV = { entrada: "Llegó", uso: "Se usó", perdida: "Faltante", dano: "Dañado", conteo: "Conteo" };
 const pad = n => String(n).padStart(2, "0");
 export const UBICACIONES = ["Cava", "Nevera", "Congelador", "Despensa", "Depósito", "Lavandería", "Cuarto de máquinas"];
+// Lo que tiene sentido en cada área: dónde se guarda y en qué se cuenta.
+const LUGARES = {
+  cocina: ["Cava", "Nevera", "Congelador", "Despensa", "Alacena"],
+  limpieza: ["Lavandería", "Depósito", "Habitaciones", "Baños"],
+  mantenimiento: ["Cuarto de máquinas", "Depósito", "Piscina", "Jardín", "Muelle"],
+  servicio: ["Bar", "Comedor", "Depósito", "Terraza"],
+  operaciones: ["Depósito", "Cuarto de máquinas", "Camioneta", "Oficina"]
+};
+const UNIDADES = {
+  cocina: ["unidad", "kg", "g", "litro", "paquete", "botella", "caja", "lata"],
+  limpieza: ["unidad", "litro", "galón", "rollo", "paquete", "juego"],
+  mantenimiento: ["unidad", "kg", "litro", "galón", "saco", "pastilla"],
+  servicio: ["unidad", "juego", "paquete", "botella", "caja"],
+  operaciones: ["unidad", "litro", "galón", "caja", "paquete"]
+};
+export const lugaresDe = a => LUGARES[a] || UBICACIONES;
 // En orden de ubicación (para recorrer el lugar al contar) y luego por nombre.
 export const enOrden = xs => xs.slice().sort((a, b) => (!a.place - !b.place) || (a.place || "").localeCompare(b.place || "", "es") || a.name.localeCompare(b.name, "es"));
 // El conteo del mes: los últimos días del mes y los primeros del siguiente, si el área todavía no contó.
@@ -90,7 +106,7 @@ function InventarioDe({ areas, dentro }) {
 
     {!todos.length && <section className="sec"><div className="card gx-start"><h3>Empecemos</h3>
       <p>Agrega lo que lleva {AREAS_INV[area]}: lo que se gasta, como {ej.g} (con un mínimo para que avise), y lo que se cuenta, como {ej.c}.</p>
-      <button className="btn small press" onClick={() => openSheet("nuevoItem", { area })}><Icon n="plus" w="b" />Nuevo artículo</button></div></section>}
+      <button className="btn small press" onClick={() => openSheet("nuevoItem", { area, areas })}><Icon n="plus" w="b" />Nuevo artículo</button></div></section>}
     {todos.length > 0 && <section className="sec iv-tools"><label className="iv-buscar"><Icon n="search" c="s" /><span className="sr">Buscar en el inventario</span>
       <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={`Buscar en ${AREAS_INV[area]}`} /></label>
       {q.trim() && !items.length && <p className="sec-f">No hay nada que se llame «{q.trim()}».</p>}</section>}
@@ -115,7 +131,7 @@ function InventarioDe({ areas, dentro }) {
           <span className="grow"><span className="t">{MOV[m.type]}: {fmt(-m.qty)} {it(m.item)?.name}</span><span className="st">{[m.note, r && `estadía de ${S.guests[r.g]?.name || ""}`].filter(Boolean).join(" · ")}</span></span>
         </button>; })}</div></section>}
 
-    {todos.length > 0 && <div className="btns"><button className="btn plain press" onClick={() => openSheet("nuevoItem", { area })}><Icon n="plus" w="b" />Nuevo artículo</button>
+    {todos.length > 0 && <div className="btns"><button className="btn plain press" onClick={() => openSheet("nuevoItem", { area, areas })}><Icon n="plus" w="b" />Nuevo artículo</button>
       <button type="button" className="btn plain press" disabled={xl} onClick={bajar}><Icon n="receipt" w="f" />{xl ? "Preparando…" : "Descargar en Excel"}</button></div>}
     {todos.length > 0 && <p className="sec-f">− y + restan o suman 1 sin abrir el artículo. Para otra cantidad, una pérdida o un daño, tócalo.</p>}
   </>;
@@ -187,7 +203,7 @@ function Detalles({ i }) {
     const e2 = await act(a => a.editarItem({ id: i.id, ubicacion: place.trim(), unidad_compra: bu.trim(), factor_compra: bu.trim() ? fn : "" }), "Guardado"); if (e2) setErr(e2); };
   return <section className="sec"><div className="sec-h">Detalles</div><div className="group">
     <div className="row"><label className="k" htmlFor="ivPl">Dónde está</label><input id="ivPl" className="field-in" list="ivPlaces" value={place} onChange={e => setPlace(e.target.value)} placeholder="Ej.: Despensa" maxLength={30} />
-      <datalist id="ivPlaces">{UBICACIONES.map(u => <option key={u} value={u} />)}</datalist></div>
+      <datalist id="ivPlaces">{lugaresDe(i.area).map(u => <option key={u} value={u} />)}</datalist></div>
     <div className="row"><label className="k" htmlFor="ivBu">Se compra por</label><input id="ivBu" className="field-in" value={bu} onChange={e => setBu(e.target.value)} placeholder="Ej.: Bulto, Caja" maxLength={30} /></div>
     {bu.trim() && <div className="row"><label className="k" htmlFor="ivF">Cada {bu.trim().toLowerCase()} trae</label><input id="ivF" className="field-in money iv-num" inputMode="decimal" value={f} onChange={e => setF(e.target.value)} placeholder="0" /><span className="pre" style={{ marginLeft: 6 }}>{und(2, i.unit)}</span></div>}
   </div>
@@ -237,13 +253,15 @@ export function ConteoVerSheet({ id }) {
   </div>;
 }
 
-export function NuevoItemSheet({ area }) {
+// Desde Cocina › Despensa solo Cocina; desde Inventario, las demás áreas que llevas.
+export function NuevoItemSheet({ area, areas: deAqui }) {
   const { S, role, act, closeSheet } = useMC();
-  const areas = areasDe(role);
+  const areas = (deAqui || areasDe(role)).filter(x => areasDe(role).includes(x));
   const [a, setA] = useState(area || areas[0]), [tipo, setTipo] = useState("consumible");
   const [nombre, setNombre] = useState(""), [unidad, setUnidad] = useState("unidad"), [cant, setCant] = useState(""), [min, setMin] = useState(""), [place, setPlace] = useState("");
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
-  const UNI = ["unidad", "kg", "g", "litro", "paquete", "caja", "botella", "rollo", "juego"];
+  const UNI = (UNIDADES[a] || UNIDADES.cocina).filter(u => tipo === "consumible" || ["unidad", "juego", "paquete", "caja"].includes(u));
+  const cambiarArea = x => { setA(x); setPlace(""); if (!(UNIDADES[x] || []).includes(unidad)) setUnidad("unidad"); };
   const submit = async e => { e.preventDefault(); setErr("");
     if (nombre.trim().length < 2) return setErr("Escribe el nombre.");
     const c = cant.trim() === "" ? 0 : num(cant), m = min.trim() === "" ? null : num(min);
@@ -252,8 +270,8 @@ export function NuevoItemSheet({ area }) {
     const e2 = await act(x => x.crearItem({ area: a, nombre: nombre.trim(), tipo, unidad, cantidad: c, [tipo === "equipo" ? "ideal" : "minimo"]: m, ubicacion: place.trim() }), "Artículo agregado");
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
   return <form className="form" onSubmit={submit}>
-    {areas.length > 1 && <section className="sec"><div className="sec-h">Inventario</div><Chips value={a} onChange={setA} label="Inventario" options={areas.map(x => [x, AREAS_INV[x]])} /></section>}
-    <section className="sec"><Seg value={tipo} onChange={setTipo} label="Tipo" options={[["consumible", "Se gasta"], ["equipo", "Se cuenta"]]} />
+    {areas.length > 1 && <section className="sec"><div className="sec-h">Inventario</div><Chips value={a} onChange={cambiarArea} label="Inventario" options={areas.map(x => [x, AREAS_INV[x]])} /></section>}
+    <section className="sec"><Seg value={tipo} onChange={t => { setTipo(t); if (t === "equipo" && !["unidad", "juego", "paquete", "caja"].includes(unidad)) setUnidad("unidad"); }} label="Tipo" options={[["consumible", "Se gasta"], ["equipo", "Se cuenta"]]} />
       <p className="sec-f">{tipo === "consumible" ? `Como ${(EJ[a] || EJ.cocina).g}: se usa y se vuelve a comprar.` : `Como ${(EJ[a] || EJ.cocina).c}: se cuentan y se reporta si faltan o se dañan.`}</p></section>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="niN">Nombre</label><input id="niN" className="field-in" value={nombre} onChange={e => setNombre(e.target.value)} placeholder={tipo === "consumible" ? (EJ[a] || EJ.cocina).gp : (EJ[a] || EJ.cocina).cp} maxLength={60} /></div>
@@ -261,7 +279,7 @@ export function NuevoItemSheet({ area }) {
       <div className="row"><label className="k" htmlFor="niM">{tipo === "equipo" ? "Deberían ser" : "Avisar cuando queden"}</label><input id="niM" className="field-in money" inputMode="decimal" value={min} onChange={e => setMin(e.target.value)} placeholder="—" /></div>
     </div></section>
     <section className="sec"><div className="sec-h">Se cuenta en</div><Chips value={unidad} onChange={setUnidad} label="Unidad" options={UNI.map(u => [u, u])} /></section>
-    <section className="sec"><div className="sec-h">Dónde está <span className="gx-req">opcional</span></div><Chips value={place} onChange={v => setPlace(place === v ? "" : v)} label="Dónde está" options={UBICACIONES.map(u => [u, u])} /></section>
+    <section className="sec"><div className="sec-h">Dónde está <span className="gx-req">opcional</span></div><Chips value={place} onChange={v => setPlace(place === v ? "" : v)} label="Dónde está" options={lugaresDe(a).map(u => [u, u])} /></section>
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : "Agregar artículo"}</button></div>
   </form>;
