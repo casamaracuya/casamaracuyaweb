@@ -151,7 +151,11 @@ const real = {
     const [cj, mv, cg] = await Promise.all([supabase.from("cajas").select("*").order("nombre"), supabase.from("movimientos").select("*").order("fecha", { ascending: false }), supabase.from("categorias_gasto").select("*").order("orden")]);
     S.cajas = cj.error ? [] : cj.data.map(c => ({ id: c.id, name: c.nombre, cur: c.moneda, kind: c.tipo, owner: c.dueno, method: c.metodo || null, active: c.activa !== false, since: (c.creada || "").slice(0, 10) }));
     S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
-      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null }));
+      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null, cxp: m.cuenta_pagar_id || null, cxpAmt: m.monto_cuenta != null ? +m.monto_cuenta : null }));
+    // 0046: proveedores y cuentas por pagar (solo Dirección y Administración las leen).
+    const [pv, cx] = await Promise.all([supabase.from("proveedores").select("*").order("nombre"), supabase.from("cuentas_pagar").select("*").order("vence")]);
+    S.provs = pv.error ? null : pv.data.map(p => ({ id: p.id, name: p.nombre, rif: p.rif || "", phone: p.telefono || "", email: p.email || "", cat: p.categoria || "", notes: p.notas || "", active: p.activo }));
+    S.cxp = cx.error ? null : cx.data.map(c => ({ id: c.id, prov: c.proveedor_id, num: c.numero || "", date: c.fecha, due: c.vence, cur: c.moneda, amount: +c.monto, cat: c.categoria, concept: c.concepto || "", photo: c.foto_path, state: c.estado, why: c.motivo || "", at: ms(c.creada) }));
     // 0045: presupuesto mensual por categoría (solo lo leen Dirección y Administración).
     const bu = await supabase.from("presupuestos").select("categoria, mes, monto_usd");
     S.budget = {}; (bu.error ? [] : bu.data).forEach(x => { const o = (S.budget[x.categoria] ||= { all: null, m: {} }); if (x.mes) o.m[x.mes.slice(0, 7)] = +x.monto_usd; else o.all = +x.monto_usd; });
@@ -197,7 +201,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -264,6 +268,11 @@ const real = {
   async ponerPlato(_S, p) { ok(await supabase.rpc("poner_plato", { p })); },
   async enviarMenu(_S, id) { ok(await supabase.rpc("enviar_menu", { p_reserva: id })); },
   async aprobarMenu(_S, id) { ok(await supabase.rpc("aprobar_menu", { p_reserva: id })); },
+  // 0046: proveedores y cuentas por pagar. La foto de la factura va a facturas/<id>/… como en Gastos.
+  async guardarProveedor(_S, p) { return ok(await supabase.rpc("guardar_proveedor", { p })); },
+  async anotarCuenta(_S, p, file) { const foto_path = file ? await subirFactura(file) : null; return ok(await supabase.rpc("anotar_cuenta", { p: { ...p, foto_path } })); },
+  async pagarCuenta(_S, p, file) { const comprobante_path = file ? await subirFactura(file) : ""; return ok(await supabase.rpc("pagar_cuenta", { p: { ...p, comprobante_path } })); },
+  async anularCuenta(_S, id, motivo) { ok(await supabase.rpc("anular_cuenta", { p_id: id, p_motivo: motivo })); },
   async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
   async quitarPresupuesto(_S, cat, mes) { ok(await supabase.rpc("quitar_presupuesto", { p_categoria: cat, p_mes: mes })); },
   async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },

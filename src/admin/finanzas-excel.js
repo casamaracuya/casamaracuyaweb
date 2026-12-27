@@ -6,6 +6,7 @@ import { libroExcel, bajarArchivo } from "./excel.js";
 import { buildReport } from "./docs.jsx";
 import { TIPO, cajaNombre } from "./gastos.jsx";
 import { saldos } from "./hoydir.jsx";
+import { abiertas, faltaDe } from "./cxp.jsx";
 
 const pad2 = n => String(n).padStart(2, "0");
 const usd = v => ({ v, f: "usd" });
@@ -75,6 +76,11 @@ export function excelMes(S, y, mo) {
       rows: [["Fecha", "Huésped", "Reserva", "Método", "Monto en $", "Monto en Bs.", "Moneda", "Tasa", "Tipo", "Registrado por", "Verificación"],
         ...filasPago, ...(pagos.length ? [[], ["", "", "", { v: "Total del mes", b: true }, { v: R.A.ing, f: "usd", b: true }]] : [["No hay pagos este mes"]])] },
     { name: "Saldos hoy", head: 1, cols: [30, 20, 8, 16], rows: [["Cuenta o caja", "Tipo", "Moneda", "Saldo"], ...filasSal] },
+    ...(S.cxp ? [{ name: "Por pagar hoy", head: 1, cols: [26, 14, 12, 12, 8, 14, 14, 22, 12],
+      rows: [["Proveedor", "N.º factura", "Fecha", "Vence", "Moneda", "Monto", "Falta", "Concepto", "Estado"],
+        ...abiertas(S).map(c => [(S.provs || []).find(p => p.id === c.prov)?.name || "", c.num, { v: c.date, f: "fecha" }, { v: c.due, f: "fecha" }, c.cur === "VES" ? "Bs." : "$",
+          { v: c.amount, f: c.cur === "VES" ? "bs" : "usd" }, { v: faltaDe(S, c), f: c.cur === "VES" ? "bs" : "usd" }, c.concept, c.state === "abonada" ? "Abonada" : c.due < R.emitido ? "Vencida" : "Pendiente"]),
+        ...(abiertas(S).length ? [] : [["No hay facturas por pagar"]])] }] : []),
   ];
   return { blob: libroExcel(hojas), nombre: `Casa Maracuya - Balance ${pad2(mo + 1)}-${y}.xlsx`, filas: movs.length + pagos.length };
 }

@@ -924,3 +924,12 @@ button.row:active,a.row:active{background:var(--fill)}
 .pr-sug small{font-size:12px;color:var(--ink2);font-weight:600}
 .pr-aviso{margin:10px 0 0}
 .pr-aviso.pasa{background:#F6E1DC;color:#8E2F20}
+/* Cuentas por pagar (0046) */
+.cx-links{display:inline-flex;gap:14px}
+.cx-links button{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:var(--ink)}
+.cx-row .grow{display:grid;gap:2px}
+.cx-due{font-size:12.5px;font-weight:700;color:var(--ink3)}
+.cx-row.prox .cx-due{color:#8a6a1f}
+.cx-row.venc .cx-due{color:#B5432F}
+.cx-sel{width:100%;text-align:left;margin-bottom:8px;background:var(--card,#fff);border-radius:14px;padding:12px 14px}
+.cx-foto{display:inline-flex;gap:8px;align-items:center;cursor:pointer}

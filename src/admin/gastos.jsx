@@ -6,6 +6,7 @@ import { saldos, bs } from "./hoydir.jsx";
 import { leerFotoComprobante } from "../lib/api.js";
 import { QueCompraste, filasCompra } from "./inventario.jsx";
 import { Presupuesto, AvisoPresupuesto } from "./presupuesto.jsx";
+import { PorPagar } from "./cxp.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
@@ -64,6 +65,8 @@ export function Gastos() {
       <p>Crea las cuentas de la casa (Zelle, Binance, banco en bolívares, efectivo) y la caja de quien maneja dinero. Todas arrancan en 0; desde ese día, los pagos de las reservas entran solos a la cuenta del mismo método.</p>
       <div className="gx-more"><button className="btn small press" onClick={() => openSheet("caja", { tipo: "casa" })}>Nueva cuenta de la casa</button><button className="btn small plain press" onClick={() => openSheet("caja", { tipo: "empleado" })}>Nueva caja del equipo</button></div></div></section>
       : <Empty icon="gastos">Todavía no tienes una caja asignada. Pídesela a Administración.</Empty>)}
+
+    {jefe && !sinNada && <PorPagar />}
 
     {jefe && !sinNada && <Presupuesto />}
 
