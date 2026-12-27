@@ -73,3 +73,10 @@ Igual que hoy: cada área su inventario; Dirección, Administración y Operacion
 1. Las diferencias del conteo se ajustan de una vez; Dirección y Administración ven el informe con su valor (en el Hoy durante una semana y en Inventario › Conteos).
 2. Vencimientos en todas las áreas, solo en los artículos marcados como perecederos.
 3. El aviso de vencimiento llega 2 días antes.
+
+## Ajuste (27/12): cada área en su lugar y más cómodo
+- El inventario de **Cocina** pasa a **Cocina › Despensa** (junto a Fichas, Menú, Recetario y Compras). **Inventario** queda para Housekeeping, Áreas verdes y piscina, Servicio y Operaciones. Cocina deja de tener la pestaña Inventario abajo. Los avisos llevan a donde está cada área.
+- **Buscar** un artículo arriba de la lista.
+- Botones rápidos **− / +** en lo que se gasta: restan o suman 1 sin abrir el artículo.
+- Textos y ejemplos de cada área (piscina: cloro, herramientas; Housekeeping: jabón, toallas; Servicio: servilletas, copas…).
+- **Descargar en Excel:** una hoja de resumen con el valor de cada área y una hoja por área (artículo, ubicación, tipo, cantidad, mínimo, costo, valor y estado). Cada quien baja solo las áreas que lleva.
