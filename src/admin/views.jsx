@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuStudio } from "./docs.jsx";
 import { Recetario, MenuPlan, porAprobar, estadoMenu } from "./menuestadia.jsx";
+import { abiertas as cxpAbiertas, faltaDe, venceTxt } from "./cxp.jsx";
 import { histLine } from "./cobros.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
@@ -123,6 +124,9 @@ export function Hoy() {
     const vacio = !Object.values(S.menuPlan?.[r.id] || {}).some(x => x.receta);
     if (st === "devuelto") al.push({ i: "chef", c: "var(--danger-bg)", k: "var(--danger)", t: `Dirección devolvió el menú de ${G(r.g).name}`, s: S.menuSt?.[r.id]?.note || "Revisa la nota", to: "cocina" });
     else if (vacio) al.push({ i: "chef", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Falta armar el menú de ${G(r.g).name}`, s: `Llegan ${rel(r.in)} · ${r.people} personas`, to: "cocina" }); });
+  // 0046: facturas por pagar vencidas o que vencen en 3 días (Dirección y Administración).
+  if (S.cxp && see(["direccion", "admin"])) cxpAbiertas(S).filter(c => c.due <= addDays(TODAY, 3)).forEach(c => al.push({ i: "receipt", c: c.due < TODAY ? "var(--danger-bg)" : "var(--s-pre-bg)", k: c.due < TODAY ? "var(--danger)" : "var(--s-pre-ink)",
+    t: `${c.due < TODAY ? "Factura vencida" : "Por pagar"}: ${(S.provs || []).find(p => p.id === c.prov)?.name || "proveedor"}`, s: `${c.cur === "VES" ? "Bs. " + faltaDe(S, c).toLocaleString("es-VE") : money(faltaDe(S, c))} · ${venceTxt(c.due)}`, on: () => openSheet("cuenta", { id: c.id }) }));
   // Tareas sin dueño en tu área.
   if (!["direccion","recepcion"].includes(role)) { const free = S.tasks.filter(t => t.area === role && !t.done && !t.who && t.due <= TODAY).length;
     if (free) al.push({ i: "tareas", c: "var(--arena)", k: "var(--alga)", t: `${free} ${free === 1 ? "tarea sin asignar" : "tareas sin asignar"} en tu área`, s: "Tómala para que el equipo sepa que la tienes", to: "tareas" }); }
