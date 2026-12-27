@@ -1,4 +1,5 @@
 // Inventario por área (spec docs/specs/inventario.md · migración 0039).
+// 0050 (docs/specs/inventario-mejoras.md): conteo del mes, costo promedio, unidad de compra y ubicación.
 import { useState } from "react";
 import { useMC, Icon, Head, Chips, Seg, Err, Empty } from "./ui.jsx";
 import { T0, TODAY, MES, money, fdate, frange } from "./util.js";
@@ -13,6 +14,16 @@ const num = v => { const s = String(v || "").trim(); if (!s) return NaN; return 
 export const und = (q, u) => Number(q) === 1 || ["kg", "g"].includes(u) ? u : u === "unidad" ? "unidades" : /[aeiou]$/.test(u) ? u + "s" : u + "es";
 const MOV = { entrada: "Llegó", uso: "Se usó", perdida: "Faltante", dano: "Dañado", conteo: "Conteo" };
 const pad = n => String(n).padStart(2, "0");
+export const UBICACIONES = ["Cava", "Nevera", "Congelador", "Despensa", "Depósito", "Lavandería", "Cuarto de máquinas"];
+// En orden de ubicación (para recorrer el lugar al contar) y luego por nombre.
+export const enOrden = xs => xs.slice().sort((a, b) => (!a.place - !b.place) || (a.place || "").localeCompare(b.place || "", "es") || a.name.localeCompare(b.name, "es"));
+// El conteo del mes: los últimos días del mes y los primeros del siguiente, si el área todavía no contó.
+export function tocaContar(S, area) {
+  const d = new Date(T0), dia = d.getDate(), fin = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  if (!(dia >= fin - 1 || dia <= 3)) return false;
+  const desde = dia <= 3 ? new Date(d.getFullYear(), d.getMonth() - 1, new Date(d.getFullYear(), d.getMonth(), 0).getDate() - 1) : new Date(d.getFullYear(), d.getMonth(), fin - 1);
+  return !(S.conteos || []).some(c => c.area === area && c.at >= desde.getTime());
+}
 
 export function Inventario() {
   const { S, role, openSheet } = useMC();
@@ -20,7 +31,9 @@ export function Inventario() {
   const [area, setArea] = useState(areas[0] || "cocina");
   const pre = `${T0.getFullYear()}-${pad(T0.getMonth() + 1)}`;
   if (!areas.length) return <Empty icon="inventario">Tu rol no lleva inventario.</Empty>;
-  const items = (S.inv || []).filter(i => i.area === area);
+  const items = enOrden((S.inv || []).filter(i => i.area === area));
+  const jefe = ["direccion", "admin"].includes(role);
+  const conteos = (S.conteos || []).filter(c => c.area === area).slice(0, 4);
   const ids = new Set(items.map(i => i.id));
   const movs = (S.invMovs || []).filter(m => ids.has(m.item));
   const bajos = porAcabarse(S, [area]);
@@ -33,7 +46,7 @@ export function Inventario() {
   const fila = i => { const bajo = i.kind === "consumible" && i.min != null && i.qty <= i.min;
     const ref = i.kind === "consumible" ? (i.min ? i.min * 2 : null) : i.ideal;
     return <button key={i.id} className="row press iv-row" onClick={() => openSheet("item", { id: i.id })}>
-      <span className="grow"><span className="t">{i.name}</span>
+      <span className="grow"><span className="t">{i.name}</span>{i.place && <span className="st">{i.place}</span>}
         {ref ? <i className={`iv-bar ${bajo ? "bajo" : ""}`} style={{ "--w": `${Math.min(100, i.qty / ref * 100)}%` }} /> : null}</span>
       <span className="dh-r"><b>{i.kind === "equipo" && i.ideal ? `${fmt(i.qty)} de ${fmt(i.ideal)}` : `${fmt(i.qty)} ${und(i.qty, i.unit)}`}</b>
         {bajo ? <small className="due">Por acabarse · mínimo {fmt(i.min)}</small> : i.kind === "equipo" && i.ideal && i.qty < i.ideal ? <small className="due">Faltan {fmt(i.ideal - i.qty)}</small> : null}</span>
@@ -57,6 +70,14 @@ export function Inventario() {
       <div className="group dh-list">{bajos.map(fila)}</div><p className="sec-f">Cuando llegue la compra, tócalo y marca «Llegó». Si se compra con Gastos, sube solo.</p></section>}
     {consum.length > 0 && <section className="sec"><div className="sec-h"><h2>Se gasta</h2></div><div className="group dh-list">{consum.filter(i => !bajos.includes(i)).map(fila)}</div></section>}
     {equipos.length > 0 && <section className="sec"><div className="sec-h"><h2>Se cuenta</h2></div><div className="group dh-list">{equipos.map(fila)}</div></section>}
+
+    {S.conteos && items.length > 0 && <section className="sec"><div className="sec-h"><h2>Conteos</h2></div>
+      {tocaContar(S, area) && <div className="note" style={{ marginTop: 0 }}><Icon n="clock" c="s" w="f" /><span>Toca el conteo del mes: cuenta lo que hay de verdad y el panel ajusta las diferencias.</span></div>}
+      {conteos.length > 0 && <div className="group dh-list">{conteos.map(c => { const d = new Date(c.at);
+        return <button key={c.id} className="row press" onClick={() => openSheet("conteoVer", { id: c.id })}><span className="dh-date">{d.getDate()} {MES[d.getMonth()].toLowerCase()}</span>
+          <span className="grow"><span className="t">{c.dif ? `${c.dif} ${c.dif === 1 ? "diferencia" : "diferencias"}` : "Todo cuadró"}</span><span className="st">{c.n} contados{S.team.find(p => p.id === c.by) ? ` · ${S.team.find(p => p.id === c.by).name}` : ""}</span></span>
+          {jefe && c.dif > 0 && <span className={`dh-r ${c.usd < 0 ? "fl-neg" : ""}`}><b>{c.usd < 0 ? "− " : "+ "}{money(Math.abs(c.usd)).replace("− ", "")}</b></span>}</button>; })}</div>}
+      <div className="btns"><button type="button" className="btn press" onClick={() => openSheet("conteo", { area })}><Icon n="check" w="b" />Contar todo</button></div></section>}
 
     {danos.length > 0 && <section className="sec"><div className="sec-h"><h2>Faltantes y daños</h2></div>
       <div className="group dh-list">{danos.map(m => { const d = new Date(m.at); const r = m.res && S.reservas.find(x => x.id === m.res);
@@ -96,7 +117,7 @@ export function ItemSheet({ id }) {
   return <form className="form" onSubmit={guardar}>
     <div className="gx-amt"><span className="gx-q">{i.name}</span>
       <span className="gx-big" style={{ fontSize: "2.8rem" }}>{fmt(i.qty)}<span className="pre" style={{ marginLeft: 8 }}>{eq && i.ideal ? `de ${fmt(i.ideal)}` : und(i.qty, i.unit)}</span></span>
-      <span className="gx-eq">{AREAS_INV[i.area]}{i.cost ? ` · ${money(i.cost)} por ${i.unit} la última compra` : ""}</span></div>
+      <span className="gx-eq">{AREAS_INV[i.area]}{i.place ? ` · ${i.place}` : ""}{i.cost ? ` · ${money(i.cost)} por ${i.unit} (costo promedio)` : ""}</span></div>
 
     <section className="sec"><Seg value={t} onChange={setT} label="Qué pasó" options={opciones} /></section>
     <section className="sec"><div className="group">
@@ -115,6 +136,8 @@ export function ItemSheet({ id }) {
       <input id="ivMin" className="field-in money iv-num" inputMode="decimal" value={min} onChange={e => setMin(e.target.value)} placeholder="—" /><span className="pre" style={{ marginLeft: 6 }}>{und(num(min), i.unit)}</span></div></div>
       {min !== String((eq ? i.ideal : i.min) ?? "") && <div className="btns"><button type="button" className="btn small plain press" onClick={guardarMin}>Guardar {eq ? "cuántos deberían ser" : "el mínimo"}</button></div>}</section>
 
+    <Detalles i={i} />
+
     {hist.length > 0 && <section className="sec"><div className="sec-h">Últimos cambios</div><div className="group dh-list">{hist.map(m => { const d = new Date(m.at); const r = m.res && S.reservas.find(x => x.id === m.res);
       return <div key={m.id} className="row"><span className="dh-date">{d.getDate()} {MES[d.getMonth()].toLowerCase()}</span>
         <span className="grow"><span className="t">{MOV[m.type]}</span><span className="st">{[S.team.find(p => p.id === m.by)?.name, m.note, r && `estadía de ${S.guests[r.g]?.name || ""}`].filter(Boolean).join(" · ")}</span></span>
@@ -122,11 +145,72 @@ export function ItemSheet({ id }) {
   </form>;
 }
 
+// Dónde está y cómo se compra (bulto de 20 kg, caja de 12…).
+function Detalles({ i }) {
+  const { act } = useMC();
+  const [place, setPlace] = useState(i.place || ""), [bu, setBu] = useState(i.buyUnit || ""), [f, setF] = useState(i.factor != null ? String(i.factor) : "");
+  const [err, setErr] = useState("");
+  const cambio = place !== (i.place || "") || bu !== (i.buyUnit || "") || f !== (i.factor != null ? String(i.factor) : "");
+  const guardar = async () => { setErr(""); const fn = num(f);
+    if (bu.trim() && !(fn > 0)) return setErr(`Escribe cuántos ${und(2, i.unit)} trae cada ${bu.trim().toLowerCase()}.`);
+    const e2 = await act(a => a.editarItem({ id: i.id, ubicacion: place.trim(), unidad_compra: bu.trim(), factor_compra: bu.trim() ? fn : "" }), "Guardado"); if (e2) setErr(e2); };
+  return <section className="sec"><div className="sec-h">Detalles</div><div className="group">
+    <div className="row"><label className="k" htmlFor="ivPl">Dónde está</label><input id="ivPl" className="field-in" list="ivPlaces" value={place} onChange={e => setPlace(e.target.value)} placeholder="Ej.: Despensa" maxLength={30} />
+      <datalist id="ivPlaces">{UBICACIONES.map(u => <option key={u} value={u} />)}</datalist></div>
+    <div className="row"><label className="k" htmlFor="ivBu">Se compra por</label><input id="ivBu" className="field-in" value={bu} onChange={e => setBu(e.target.value)} placeholder="Ej.: Bulto, Caja" maxLength={30} /></div>
+    {bu.trim() && <div className="row"><label className="k" htmlFor="ivF">Cada {bu.trim().toLowerCase()} trae</label><input id="ivF" className="field-in money iv-num" inputMode="decimal" value={f} onChange={e => setF(e.target.value)} placeholder="0" /><span className="pre" style={{ marginLeft: 6 }}>{und(2, i.unit)}</span></div>}
+  </div>
+    {bu.trim() && num(f) > 0 && <p className="sec-f">Al anotar la compra puedes poner «2 {bu.trim().toLowerCase()}s» y entran {fmt(2 * num(f))} {und(2, i.unit)}.</p>}
+    <Err msg={err} />
+    {cambio && <div className="btns"><button type="button" className="btn small plain press" onClick={guardar}>Guardar detalles</button></div>}</section>;
+}
+
+// El conteo del mes: todo el inventario del área en una pantalla, en orden de ubicación.
+export function ConteoSheet({ area }) {
+  const { S, act, closeSheet } = useMC();
+  const items = enOrden((S.inv || []).filter(i => i.area === area));
+  const [v, setV] = useState({}); const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const escritos = items.filter(i => String(v[i.id] ?? "").trim() !== "");
+  const malos = escritos.filter(i => !(num(v[i.id]) >= 0));
+  const difs = escritos.filter(i => num(v[i.id]) >= 0 && num(v[i.id]) !== i.qty);
+  const guardar = async e => { e.preventDefault(); setErr("");
+    if (!escritos.length) return setErr("Escribe lo que hay de al menos un artículo.");
+    if (malos.length) return setErr(`Revisa la cantidad de ${malos[0].name}.`);
+    setBusy(true);
+    const e2 = await act(a => a.contarInventario(area, escritos.map(i => ({ item_id: i.id, cantidad: num(v[i.id]) }))), difs.length ? `Conteo guardado: ${difs.length} ${difs.length === 1 ? "diferencia" : "diferencias"}` : "Conteo guardado: todo cuadró");
+    setBusy(false); if (e2) setErr(e2); else closeSheet(); };
+  let lugar = null;
+  return <form className="form" onSubmit={guardar}>
+    <p className="sec-f" style={{ marginTop: 0 }}>Escribe lo que hay de verdad. Lo que dejes vacío no cambia. Al guardar, el panel ajusta las diferencias y deja el informe.</p>
+    <div className="group iv-conteo">{items.map(i => { const head = i.place !== lugar ? (lugar = i.place, <div key={`h${i.id}`} className="iv-lugar">{i.place || "Sin ubicación"}</div>) : null;
+      const x = String(v[i.id] ?? ""), n = num(x), d = x.trim() !== "" && n >= 0 ? n - i.qty : 0;
+      return [head, <div key={i.id} className="row"><label className="grow" htmlFor={`ct${i.id}`}><span className="t">{i.name}</span><span className="st">El panel dice {fmt(i.qty)} {und(i.qty, i.unit)}{d ? ` · ${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}` : ""}</span></label>
+        <input id={`ct${i.id}`} className={`field-in money iv-num ${d ? "iv-dif" : ""}`} inputMode="decimal" value={x} onChange={e => setV(o => ({ ...o, [i.id]: e.target.value }))} placeholder={fmt(i.qty)} /></div>]; })}</div>
+    <Err msg={err} />
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : escritos.length ? `Guardar conteo · ${escritos.length} ${escritos.length === 1 ? "artículo" : "artículos"}${difs.length ? ` · ${difs.length} con diferencia` : ""}` : "Guardar conteo"}</button></div>
+  </form>;
+}
+export function ConteoVerSheet({ id }) {
+  const { S, role } = useMC();
+  const c = (S.conteos || []).find(x => x.id === id);
+  if (!c) return <p className="sec-f">Este conteo ya no está.</p>;
+  const jefe = ["direccion", "admin"].includes(role);
+  const movs = (S.invMovs || []).filter(m => m.conteo === id).map(m => ({ m, i: (S.inv || []).find(x => x.id === m.item) })).sort((a, b) => Math.abs(b.m.qty * (b.i?.cost || 0)) - Math.abs(a.m.qty * (a.i?.cost || 0)));
+  const d = new Date(c.at);
+  return <div className="form">
+    <p className="sec-f" style={{ marginTop: 0 }}>{AREAS_INV[c.area]} · {d.getDate()} {MES[d.getMonth()].toLowerCase()} · {c.n} contados{S.team.find(p => p.id === c.by) ? ` por ${S.team.find(p => p.id === c.by).name}` : ""}</p>
+    {movs.length ? <div className="group dh-list">{movs.map(({ m, i }) => <div key={m.id} className="row"><span className="grow"><span className="t">{i?.name || "Artículo"}</span><span className="st">Decía {fmt(m.before)} · había {fmt(m.before + m.qty)} {und(m.before + m.qty, i?.unit || "unidad")}</span></span>
+      <span className={`dh-r ${m.qty < 0 ? "fl-neg" : ""}`}><b>{m.qty > 0 ? "+" : "−"}{fmt(Math.abs(m.qty))}</b>{jefe && i?.cost ? <small>{m.qty < 0 ? "− " : "+ "}{money(Math.abs(m.qty * i.cost)).replace("− ", "")}</small> : null}</span></div>)}</div>
+      : <p className="sec-f">Todo cuadró: no hubo diferencias.</p>}
+    {jefe && c.dif > 0 && <p className="sec-f"><b>Valor de las diferencias: {c.usd < 0 ? "−" : "+"}{money(Math.abs(c.usd))}</b>, con el costo por unidad de cada artículo. Lo que no tiene costo no suma.</p>}
+  </div>;
+}
+
 export function NuevoItemSheet({ area }) {
   const { S, role, act, closeSheet } = useMC();
   const areas = areasDe(role);
   const [a, setA] = useState(area || areas[0]), [tipo, setTipo] = useState("consumible");
-  const [nombre, setNombre] = useState(""), [unidad, setUnidad] = useState("unidad"), [cant, setCant] = useState(""), [min, setMin] = useState("");
+  const [nombre, setNombre] = useState(""), [unidad, setUnidad] = useState("unidad"), [cant, setCant] = useState(""), [min, setMin] = useState(""), [place, setPlace] = useState("");
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const UNI = ["unidad", "kg", "g", "litro", "paquete", "caja", "botella", "rollo", "juego"];
   const submit = async e => { e.preventDefault(); setErr("");
@@ -134,7 +218,7 @@ export function NuevoItemSheet({ area }) {
     const c = cant.trim() === "" ? 0 : num(cant), m = min.trim() === "" ? null : num(min);
     if (isNaN(c) || c < 0 || (m != null && (isNaN(m) || m < 0))) return setErr("Revisa los números.");
     setBusy(true);
-    const e2 = await act(x => x.crearItem({ area: a, nombre: nombre.trim(), tipo, unidad, cantidad: c, [tipo === "equipo" ? "ideal" : "minimo"]: m }), "Artículo agregado");
+    const e2 = await act(x => x.crearItem({ area: a, nombre: nombre.trim(), tipo, unidad, cantidad: c, [tipo === "equipo" ? "ideal" : "minimo"]: m, ubicacion: place.trim() }), "Artículo agregado");
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
   return <form className="form" onSubmit={submit}>
     {areas.length > 1 && <section className="sec"><div className="sec-h">Inventario</div><Chips value={a} onChange={setA} label="Inventario" options={areas.map(x => [x, AREAS_INV[x]])} /></section>}
@@ -146,6 +230,7 @@ export function NuevoItemSheet({ area }) {
       <div className="row"><label className="k" htmlFor="niM">{tipo === "equipo" ? "Deberían ser" : "Avisar cuando queden"}</label><input id="niM" className="field-in money" inputMode="decimal" value={min} onChange={e => setMin(e.target.value)} placeholder="—" /></div>
     </div></section>
     <section className="sec"><div className="sec-h">Se cuenta en</div><Chips value={unidad} onChange={setUnidad} label="Unidad" options={UNI.map(u => [u, u])} /></section>
+    <section className="sec"><div className="sec-h">Dónde está <span className="gx-req">opcional</span></div><Chips value={place} onChange={v => setPlace(place === v ? "" : v)} label="Dónde está" options={UBICACIONES.map(u => [u, u])} /></section>
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : "Agregar artículo"}</button></div>
   </form>;
@@ -160,14 +245,17 @@ export function QueCompraste({ rows, setRows, cur }) {
   return <section className="sec"><div className="sec-h">¿Qué compraste? <span className="gx-req">opcional</span></div>
     {rows.map(r => { const i = items.find(x => x.id === r.item);
       return <div key={r.k} className="group iv-buy"><div className="row"><label className="k" htmlFor={`qc${r.k}`}>Artículo</label>
-        <select id={`qc${r.k}`} className="field-in" value={r.item} onChange={e => upd(r.k, { item: e.target.value })}>
+        <select id={`qc${r.k}`} className="field-in" value={r.item} onChange={e => upd(r.k, { item: e.target.value, factor: null })}>
           <option value="">Elige…</option>{areas.map(a => { const xs = items.filter(x => x.area === a); return xs.length ? <optgroup key={a} label={AREAS_INV[a]}>{xs.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup> : null; })}
         </select></div>
-        <div className="row"><label className="k" htmlFor={`qn${r.k}`}>Cantidad</label><input id={`qn${r.k}`} className="field-in money iv-num" inputMode="decimal" value={r.qty} onChange={e => upd(r.k, { qty: e.target.value })} placeholder="0" /><span className="pre" style={{ marginLeft: 6 }}>{i?.unit || ""}</span></div>
+        <div className="row"><label className="k" htmlFor={`qn${r.k}`}>Cantidad</label><input id={`qn${r.k}`} className="field-in money iv-num" inputMode="decimal" value={r.qty} onChange={e => upd(r.k, { qty: e.target.value })} placeholder="0" /><span className="pre" style={{ marginLeft: 6 }}>{r.factor && i?.buyUnit ? und(num(r.qty), i.buyUnit.toLowerCase()) : i?.unit || ""}</span></div>
+        {i?.buyUnit && i.factor > 0 && <div className="row iv-uc"><Seg value={r.factor ? "compra" : "uso"} onChange={x => upd(r.k, { factor: x === "compra" ? i.factor : null })} label="Unidad" options={[["uso", `Por ${i.unit}`], ["compra", `Por ${i.buyUnit.toLowerCase()} (${fmt(i.factor)} ${und(i.factor, i.unit)})`]]} /></div>}
+        {r.factor && num(r.qty) > 0 && <p className="sec-f iv-uc-n">Entran {fmt(num(r.qty) * r.factor)} {und(num(r.qty) * r.factor, i?.unit)} al inventario.</p>}
         <div className="row"><label className="k" htmlFor={`qp${r.k}`}>Costó</label><span className="pre">{cur === "VES" ? "Bs." : "$"}</span><input id={`qp${r.k}`} className="field-in money iv-num" inputMode="decimal" value={r.cost} onChange={e => upd(r.k, { cost: e.target.value })} placeholder="—" /></div>
         <div className="row iv-quitar"><button type="button" onClick={() => setRows(xs => xs.filter(x => x.k !== r.k))}>Quitar este artículo</button></div></div>; })}
     {rows.length > 0 && <p className="sec-f">Lo que costó cada uno es opcional: sirve para saber cuánto vale cada cosa.</p>}
     <button type="button" className="btn small plain press" style={{ width: "auto", marginTop: 8 }} onClick={() => setRows(xs => [...xs, { k: Date.now(), item: "", qty: "", cost: "" }])}><Icon n="plus" w="b" />Agregar artículo</button>
   </section>;
 }
-export const filasCompra = rows => rows.filter(r => r.item && num(r.qty) > 0).map(r => ({ item_id: r.item, cantidad: num(r.qty), costo: isNaN(num(r.cost)) ? null : num(r.cost) }));
+// Si se compró por bulto o caja, entra convertido a la unidad del inventario (el costo es el total).
+export const filasCompra = rows => rows.filter(r => r.item && num(r.qty) > 0).map(r => ({ item_id: r.item, cantidad: Math.round(num(r.qty) * (r.factor || 1) * 100) / 100, costo: isNaN(num(r.cost)) ? null : num(r.cost) }));

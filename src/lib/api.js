@@ -166,8 +166,12 @@ const real = {
     // Inventario por área (0039). Si las tablas aún no existen, queda vacío.
     const desde = new Date(Date.now() - 120 * 864e5).toISOString();
     const [ii, im] = await Promise.all([supabase.from("inventario_items").select("*").eq("activo", true).order("nombre"), supabase.from("inventario_movs").select("*").gte("creado", desde).order("creado", { ascending: false }).limit(800)]);
-    S.inv = ii.error ? [] : ii.data.map(i => ({ id: i.id, area: i.area, name: i.nombre, kind: i.tipo, unit: i.unidad, qty: +i.cantidad, min: i.minimo != null ? +i.minimo : null, ideal: i.ideal != null ? +i.ideal : null, cost: i.costo_unidad != null ? +i.costo_unidad : null }));
-    S.invMovs = im.error ? [] : im.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, before: +m.cantidad_antes, note: m.nota || "", photo: m.foto_path, res: m.reserva_id, mov: m.movimiento_id, cost: m.costo_unidad != null ? +m.costo_unidad : null, by: m.creado_por, at: ms(m.creado) }));
+    S.inv = ii.error ? [] : ii.data.map(i => ({ id: i.id, area: i.area, name: i.nombre, kind: i.tipo, unit: i.unidad, qty: +i.cantidad, min: i.minimo != null ? +i.minimo : null, ideal: i.ideal != null ? +i.ideal : null, cost: i.costo_unidad != null ? +i.costo_unidad : null,
+      place: i.ubicacion || "", buyUnit: i.unidad_compra || "", factor: i.factor_compra != null ? +i.factor_compra : null }));
+    S.invMovs = im.error ? [] : im.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, before: +m.cantidad_antes, note: m.nota || "", photo: m.foto_path, res: m.reserva_id, mov: m.movimiento_id, cost: m.costo_unidad != null ? +m.costo_unidad : null, by: m.creado_por, at: ms(m.creado), conteo: m.conteo_id || null }));
+    // 0050: los conteos del mes (los últimos 60).
+    const ic = await supabase.from("inventario_conteos").select("*").order("creado", { ascending: false }).limit(60);
+    S.conteos = ic.error ? null : ic.data.map(c => ({ id: c.id, area: c.area, n: c.articulos, dif: c.con_diferencia, usd: +c.valor_usd, by: c.creado_por, at: ms(c.creado) }));
     // 0048: lo que se usó del inventario con cada reserva y lo que entró desde un gasto, sin límite de fecha (rentabilidad por estadía).
     const ir = await supabase.from("inventario_movs").select("id,item_id,tipo,cantidad,costo_unidad,reserva_id,movimiento_id").or("reserva_id.not.is.null,movimiento_id.not.is.null");
     S.invRes = ir.error ? [] : ir.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, cost: m.costo_unidad != null ? +m.costo_unidad : null, res: m.reserva_id, mov: m.movimiento_id }));
@@ -287,6 +291,7 @@ const real = {
   async devolverMenu(_S, id, nota) { ok(await supabase.rpc("devolver_menu", { p_reserva: id, p_nota: nota })); },
   async crearItem(_S, p) { return ok(await supabase.rpc("crear_item", { p })); },
   async editarItem(_S, p) { ok(await supabase.rpc("editar_item", { p })); },
+  async contarInventario(_S, area, items) { return ok(await supabase.rpc("contar_inventario", { p: { area, items } })); },
   async registrarInventario(_S, p, file) {
     let foto_path = null;
     if (file) { const { data: { user } } = await supabase.auth.getUser(); const f = await shrinkImage(file); foto_path = `${user.id}/${crypto.randomUUID()}.jpg`;
