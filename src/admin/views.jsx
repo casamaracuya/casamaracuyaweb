@@ -10,6 +10,7 @@ import { Recetario, MenuPlan, porAprobar, estadoMenu } from "./menuestadia.jsx";
 import { abiertas as cxpAbiertas, faltaDe, venceTxt } from "./cxp.jsx";
 import { histLine } from "./cobros.jsx";
 import { Flujo, avisoFlujo } from "./flujo.jsx";
+import { Rentabilidad } from "./rentabilidad.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
@@ -554,7 +555,7 @@ export function Reportes() {
   return <>
     <Head title="Reportes" lead="Ingresos y ocupación del año, para decidir cuándo sacar promociones.">
       <div className="stats"><div className="stat"><b>{money(total)}</b><span>ingresos en {y}</span></div><div className="stat"><b>{nightsY}</b><span>noches vendidas</span></div><div className="stat"><b>{occ == null ? "—" : <>{occ}<small>%</small></>}</b><span>ocupación{y === T0.getFullYear() ? " hasta hoy" : ""}</span></div></div></Head>
-    {["direccion","admin"].includes(role) && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain press" onClick={() => openSheet("reporte")}><Icon n="receipt" w="f" />Reporte del mes en PDF</button><L className="btn plain press" to="flujo"><Icon n="reportes" w="f" />Flujo de caja</L></div>}
+    {["direccion","admin"].includes(role) && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain press" onClick={() => openSheet("reporte")}><Icon n="receipt" w="f" />Reporte del mes en PDF</button><L className="btn plain press" to="flujo"><Icon n="reportes" w="f" />Flujo de caja</L><L className="btn plain press" to="rentabilidad"><Icon n="money" w="f" />Rentabilidad por estadía</L></div>}
     <div className="year-nav"><button className="icon-btn press" onClick={() => setY(y - 1)} aria-label="Año anterior"><Icon n="chevL" c="s" /></button><b>{y}</b><button className="icon-btn press" onClick={() => setY(y + 1)} disabled={y >= T0.getFullYear() + 1} aria-label="Año siguiente"><Icon n="chev" c="s" /></button></div>
 
     {tips.length > 0 && <section className="sec"><div className="sec-h">Ideas para promociones</div><div className="group">{tips.map((t, i) => <div key={i} className="row" style={{ alignItems: "flex-start" }}><span className="ico" style={{ background: "var(--sol)", color: "var(--alga)" }}><Icon n="sparkle" c="s" w="f" /></span><span className="grow" style={{ whiteSpace: "normal", fontWeight: 600 }}>{t}</span></div>)}</div></section>}
@@ -710,4 +711,4 @@ export function Control() {
   </>;
 }
 
-export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, nomina: Nomina, fijos: Fijos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, flujo: Flujo, equipo: Equipo, mas: Mas };
+export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, nomina: Nomina, fijos: Fijos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, flujo: Flujo, rentabilidad: Rentabilidad, equipo: Equipo, mas: Mas };

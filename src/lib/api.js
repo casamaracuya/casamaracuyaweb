@@ -151,7 +151,7 @@ const real = {
     const [cj, mv, cg] = await Promise.all([supabase.from("cajas").select("*").order("nombre"), supabase.from("movimientos").select("*").order("fecha", { ascending: false }), supabase.from("categorias_gasto").select("*").order("orden")]);
     S.cajas = cj.error ? [] : cj.data.map(c => ({ id: c.id, name: c.nombre, cur: c.moneda, kind: c.tipo, owner: c.dueno, method: c.metodo || null, active: c.activa !== false, since: (c.creada || "").slice(0, 10) }));
     S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
-      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null, cxp: m.cuenta_pagar_id || null, cxpAmt: m.monto_cuenta != null ? +m.monto_cuenta : null }));
+      rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", res: m.reserva_id || null, sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null, cxp: m.cuenta_pagar_id || null, cxpAmt: m.monto_cuenta != null ? +m.monto_cuenta : null }));
     // 0046: proveedores y cuentas por pagar (solo Dirección y Administración las leen).
     const [pv, cx] = await Promise.all([supabase.from("proveedores").select("*").order("nombre"), supabase.from("cuentas_pagar").select("*").order("vence")]);
     S.provs = pv.error ? null : pv.data.map(p => ({ id: p.id, name: p.nombre, rif: p.rif || "", phone: p.telefono || "", email: p.email || "", cat: p.categoria || "", notes: p.notas || "", active: p.activo }));
@@ -168,6 +168,9 @@ const real = {
     const [ii, im] = await Promise.all([supabase.from("inventario_items").select("*").eq("activo", true).order("nombre"), supabase.from("inventario_movs").select("*").gte("creado", desde).order("creado", { ascending: false }).limit(800)]);
     S.inv = ii.error ? [] : ii.data.map(i => ({ id: i.id, area: i.area, name: i.nombre, kind: i.tipo, unit: i.unidad, qty: +i.cantidad, min: i.minimo != null ? +i.minimo : null, ideal: i.ideal != null ? +i.ideal : null, cost: i.costo_unidad != null ? +i.costo_unidad : null }));
     S.invMovs = im.error ? [] : im.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, before: +m.cantidad_antes, note: m.nota || "", photo: m.foto_path, res: m.reserva_id, mov: m.movimiento_id, cost: m.costo_unidad != null ? +m.costo_unidad : null, by: m.creado_por, at: ms(m.creado) }));
+    // 0048: lo que se usó del inventario con cada reserva y lo que entró desde un gasto, sin límite de fecha (rentabilidad por estadía).
+    const ir = await supabase.from("inventario_movs").select("id,item_id,tipo,cantidad,costo_unidad,reserva_id,movimiento_id").or("reserva_id.not.is.null,movimiento_id.not.is.null");
+    S.invRes = ir.error ? [] : ir.data.map(m => ({ id: m.id, item: m.item_id, type: m.tipo, qty: +m.cantidad, cost: m.costo_unidad != null ? +m.costo_unidad : null, res: m.reserva_id, mov: m.movimiento_id }));
     // Nómina y gastos fijos (0040). La nómina solo llega a Dirección y Administración.
     const [np, nl, nq, gf] = await Promise.all([supabase.from("nomina_personas").select("*").order("nombre"), supabase.from("nomina_prestamos").select("*").order("creado"),
       supabase.from("nomina_pagos").select("*").order("periodo_desde", { ascending: false }).limit(500), supabase.from("gastos_fijos").select("*").eq("activo", true).order("dia_mes")]);
@@ -277,6 +280,7 @@ const real = {
   async pagarCuenta(_S, p, file) { const comprobante_path = file ? await subirFactura(file) : ""; return ok(await supabase.rpc("pagar_cuenta", { p: { ...p, comprobante_path } })); },
   async anularCuenta(_S, id, motivo) { ok(await supabase.rpc("anular_cuenta", { p_id: id, p_motivo: motivo })); },
   async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
+  async marcarEstadia(_S, mov, reserva) { ok(await supabase.rpc("marcar_gasto_estadia", { p_mov: mov, p_reserva: reserva || null })); },
   async guardarColchon(_S, monto) { ok(await supabase.rpc("guardar_colchon", { p_monto: monto })); },
   async quitarPresupuesto(_S, cat, mes) { ok(await supabase.rpc("quitar_presupuesto", { p_categoria: cat, p_mes: mes })); },
   async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },
