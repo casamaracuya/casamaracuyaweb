@@ -1,7 +1,7 @@
 import { CotizarBs } from "./bs.jsx";
 import HoyDireccion from "./hoydir.jsx";
 import { Gastos } from "./gastos.jsx";
-import { Inventario, areasDe, porAcabarse, AREAS_INV } from "./inventario.jsx";
+import { Inventario, areasDe, porAcabarse, AREAS_INV, tocaContar } from "./inventario.jsx";
 import { Nomina, Fijos, porPagar, estadoFijo, sueldoPeriodo } from "./nomina.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -115,6 +115,11 @@ export function Hoy() {
   if (see(["direccion","admin"])) { const sem = Date.now() - 7 * 864e5;
     (S.invMovs || []).filter(m => ["perdida","dano"].includes(m.type) && m.at >= sem).slice(0, 5).forEach(m => { const it = (S.inv || []).find(i => i.id === m.item); if (!it) return;
       al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `${m.type === "dano" ? "Dañado" : "Falta"}: ${Math.abs(m.qty).toLocaleString("es-VE")} ${it.name}`, s: `${AREAS_INV[it.area]}${m.note ? ` · ${m.note}` : ""}`, to: "inventario" }); }); }
+  // 0050: el conteo del mes, a cada área (Operaciones, el suyo); a Dirección y Administración, los conteos con diferencias de la semana.
+  if (S.conteos) { const mia = AREAS_INV[role] ? role : null;
+    if (mia && (S.inv || []).some(i => i.area === mia) && tocaContar(S, mia)) al.push({ i: "check", c: "var(--arena)", k: "var(--alga)", t: "Toca contar el inventario del mes", s: `${AREAS_INV[mia]}: cuenta lo que hay de verdad, el panel ajusta las diferencias`, to: "inventario" });
+    if (see(["direccion","admin"])) S.conteos.filter(c => c.dif > 0 && c.at >= Date.now() - 7 * 864e5).slice(0, 4).forEach(c => al.push({ i: "cart", c: c.usd < 0 ? "var(--danger-bg)" : "var(--s-pre-bg)", k: c.usd < 0 ? "var(--danger)" : "var(--s-pre-ink)",
+      t: `Conteo de ${AREAS_INV[c.area]}: ${c.dif} ${c.dif === 1 ? "diferencia" : "diferencias"}`, s: `${c.usd < 0 ? "Faltó" : "Sobró"} el equivalente a ${money(Math.abs(c.usd))} · ${c.n} contados`, on: () => openSheet("conteoVer", { id: c.id }) })); }
   // Nómina y gastos fijos (0040): lo que toca pagar, a Dirección y Administración; cada gasto fijo, también a su responsable.
   if (see(["direccion","admin"])) { const { pend } = porPagar(S);
     if (pend.length) al.push({ i: "money", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Toca pagar la nómina: ${pend.length} ${pend.length === 1 ? "pago" : "pagos"} · ${money(pend.reduce((x, y) => x + sueldoPeriodo(y.p), 0))}`, s: [...new Set(pend.map(x => x.p.name))].join(", "), to: "nomina" }); }

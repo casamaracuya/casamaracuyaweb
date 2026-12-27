@@ -979,3 +979,15 @@ button.row:active,a.row:active{background:var(--fill)}
 .row.mas-sub .t{font-weight:600;color:var(--ink2)}
 .ico.mas-ico{background:none;color:var(--ink2)}
 .ico.mas-ico .i{width:22px;height:22px}
+
+/* ---------- Inventario: conteo y unidades (0050) ---------- */
+.iv-lugar{padding:14px 16px 6px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.iv-conteo .row .st{font-variant-numeric:tabular-nums}
+.iv-conteo .field-in{width:84px;flex:none}
+.iv-dif{color:#8E2F20;font-weight:800}
+.iv-uc{padding-top:4px;padding-bottom:10px}
+.iv-uc .seg{width:100%}
+.iv-uc-n{margin:6px 16px 0}
+.iv-conteo .row label.grow{display:grid;gap:2px;flex:1 1 auto;min-width:0}
+.iv-conteo .row .field-in.iv-num{width:84px;flex:0 0 84px;max-width:84px}
+.iv-conteo .row .field-in.iv-dif{color:#8E2F20}
