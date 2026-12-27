@@ -373,11 +373,18 @@ export function Cocina() {
   if (seg === "menu") return <><Head title="Cocina" lead="El menú impreso de la mesa. Edítalo, guarda varios para irlos rotando y descárgalo en PDF." />{segs}<section className="sec"><MenuStudio /></section></>;
   if (seg === "recetario") return <><Head title="Cocina" lead="Los platos de la casa: cada uno una vez, con lo que lleva. De aquí se arma el menú de cada estadía." />{segs}<Recetario /></>;
   if (seg === "compras") {
+    // Agrupadas por estadía (en orden de llegada) y, al final, lo que se escribe a mano.
     const items = S.shopping.slice().sort((a, b) => a.done - b.done);
+    const fila = s => <div key={s.id} className={`row task ${s.done ? "done" : ""}`}><button className="check press" role="checkbox" aria-checked={s.done} aria-label={`Comprado: ${s.text}`} disabled={!buy} onClick={() => act(a => a.setCompra(s.id, !s.done))} style={{ "--c": AREA_C.cocina }}><Icon n="check" w="b" /></button><span className="grow"><span className="t">{s.text}</span>{s.auto && <span className="st">Del menú</span>}</span></div>;
+    const estadias = S.reservas.filter(r => items.some(s => s.res === r.id)).sort((a, b) => a.in < b.in ? -1 : 1);
+    const otras = items.filter(s => !s.res || !S.reservas.some(r => r.id === s.res));
     return <>
-      <Head title="Cocina" lead="Lo que hay que comprar para las próximas estadías. Lo que falta de cada menú aprobado aparece aquí solo." />{segs}
-      <section className="sec"><div className="group">
-        {items.map(s => <div key={s.id} className={`row task ${s.done ? "done" : ""}`}><button className="check press" role="checkbox" aria-checked={s.done} aria-label={`Comprado: ${s.text}`} disabled={!buy} onClick={() => act(a => a.setCompra(s.id, !s.done))} style={{ "--c": AREA_C.cocina }}><Icon n="check" w="b" /></button><span className="grow"><span className="t">{s.text}</span>{s.res && (() => { const r = S.reservas.find(x => x.id === s.res); return r ? <span className="st">Para {(S.guests[r.g]?.name || "la estadía").split(" ")[0]} · {frange(r.in, r.out)}{s.auto ? " · del menú" : ""}</span> : null; })()}</span></div>)}
+      <Head title="Cocina" lead="Lo que hay que comprar para las próximas estadías. Lo que falta de cada menú aprobado aparece aquí solo, repartiendo lo que hay en el inventario por orden de llegada." />{segs}
+      {estadias.map(r => { const xs = items.filter(s => s.res === r.id), pend = xs.filter(s => !s.done).length;
+        return <section key={r.id} className="sec"><div className="sec-h"><h2>Para {(S.guests[r.g]?.name || "la estadía").split(" ")[0]} · {frange(r.in, r.out)}</h2>{pend > 0 && <span className="dh-sum">{pend} por comprar</span>}</div>
+          <div className="group">{xs.map(fila)}</div></section>; })}
+      <section className="sec">{estadias.length > 0 && <div className="sec-h"><h2>Otras compras</h2></div>}<div className="group">
+        {otras.map(fila)}
         {buy && <form className="row" style={{ "--inset": "62px" }} onSubmit={e => { e.preventDefault(); if (nuevo.trim()) { act(a => a.addCompra(nuevo.trim())); setNuevo(""); } }}><span style={{ width: 30, display: "grid", placeItems: "center", color: "var(--accent-ink)" }}><Icon n="plus" c="s" /></span><label htmlFor="shopIn" className="sr">Agregar a la lista</label><input id="shopIn" className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Agregar a la lista" value={nuevo} onChange={e => setNuevo(e.target.value)} autoComplete="off" /></form>}
       </div></section>
     </>;
