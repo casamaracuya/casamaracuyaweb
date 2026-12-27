@@ -8,7 +8,7 @@ import { Tour, tourSeen } from "./Tour.jsx";
 import { Ctx, Icon } from "./ui.jsx";
 import { VIEW_CMP } from "./views.jsx";
 import { SHEETS } from "./sheets.jsx";
-import { ROLES, VIEWS, TODAY, can, pasada, portalPendiente } from "./util.js";
+import { ROLES, VIEWS, TODAY, can, pasada, portalPendiente, menuDe } from "./util.js";
 
 const ROLE_KEY = "mc-role";
 const getSaved = () => { try { return localStorage.getItem(ROLE_KEY); } catch { return null; } };
@@ -140,7 +140,8 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
           <div className="side-brand"><img src="/logo/logo-claro.svg" alt="Maracuyá" width="110" height="44" /><span>Control</span></div>
           {canPay && <button className="side-new press" onClick={() => openSheet("paid")}><Icon n="plus" c="s" w="b" />Nueva reserva</button>}
           {canMove && <button className="side-doc press" onClick={() => openSheet("budget")}><Icon n="receipt" c="s" />Presupuesto</button>}
-          {items.map(t => { const b = badge(t); return <Link key={t} to={`/admin/${t}`} aria-current={t === view ? "page" : undefined}><Icon n={t} w={t === view ? "f" : "r"} /><span>{VIEWS[t]}</span>{b > 0 && <span className="badge">{b}</span>}</Link>; })}
+          {menuDe(items).map(g => <div key={g.t} className="side-g"><div className="side-h">{g.t}</div>
+            {g.items.map(({ v, sub }) => [v, ...sub].map((t, i) => { const b = badge(t); return <Link key={t} className={i ? "side-sub" : undefined} to={`/admin/${t}`} aria-current={t === view ? "page" : undefined}>{!i && <Icon n={t} w={t === view ? "f" : "r"} />}<span>{VIEWS[t]}</span>{b > 0 && <span className="badge">{b}</span>}</Link>; }))}</div>)}
           <div className="side-foot">
             <button className="me press" onClick={() => openSheet("profile")}><span className="avatar m" style={{ background: `var(--r-${role})`, color: `var(--r-${role}-ink)` }}><Icon n={R.icon} w="d" /></span><span><b>{me?.name || R.name}</b><small>{me ? R.name : "Cambiar de perfil"}</small></span></button></div>
         </aside>

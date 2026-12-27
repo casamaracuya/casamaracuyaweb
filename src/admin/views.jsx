@@ -13,7 +13,7 @@ import { Flujo, avisoFlujo } from "./flujo.jsx";
 import { Rentabilidad } from "./rentabilidad.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
-import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
+import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, menuDe, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
   parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
 
 // Para buscar sin importar tildes ni mayúsculas.
@@ -664,7 +664,9 @@ export function Mas() {
   const { R, openSheet } = useMC();
   return <>
     <Head title="Más" />
-    <section className="sec"><div className="group inset-ico">{R.more.map(v => <L key={v} className="row press" to={v}><span className="ico" style={{ background: "var(--arena)", color: "var(--alga)" }}><Icon n={v} c="s" w="f" /></span><span className="grow"><span className="t">{VIEWS[v]}</span></span><Icon n="chev" c="s chev" /></L>)}</div></section>
+    {menuDe(R.more).map(g => <section key={g.t} className="sec"><div className="sec-h">{g.t}</div><div className="group inset-ico">{g.items.map(({ v, sub }) => [v, ...sub].map((t, i) => i
+      ? <L key={t} className="row press mas-sub" to={t}><span className="grow"><span className="t">{VIEWS[t]}</span></span><Icon n="chev" c="s chev" /></L>
+      : <L key={t} className="row press" to={t}><span className="ico mas-ico"><Icon n={t} c="s" /></span><span className="grow"><span className="t">{VIEWS[t]}</span></span><Icon n="chev" c="s chev" /></L>))}</div></section>)}
     <section className="sec"><div className="group"><button className="row press" onClick={() => openSheet("profile")}><span className="grow"><span className="t" style={{ color: "var(--accent-ink)" }}>Mi perfil</span></span><Icon n="chev" c="s chev" /></button></div></section>
   </>;
 }
