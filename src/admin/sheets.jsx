@@ -2,6 +2,7 @@ import { GastoSheet, CajaSheet, CategoriaSheet, MovSheet } from "./gastos.jsx";
 import { ItemSheet, NuevoItemSheet } from "./inventario.jsx";
 import { PersonaSheet, PrestamoSheet, PagoNominaSheet, FijoSheet } from "./nomina.jsx";
 import { PlatoSheet, RecetaSheet, MenuEstadiaSheet } from "./menuestadia.jsx";
+import { PresupuestoSheet } from "./presupuesto.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
@@ -821,6 +822,6 @@ export const SHEETS = {
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],
   gasto: [(p, S) => p.fijo ? `Pagar ${(S.fijos || []).find(f => f.id === p.fijo)?.name || "gasto fijo"}` : ({ asignacion: "Asignar dinero", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", devolucion: "Devolver a la casa" })[p.tipo] || "Anotar gasto", GastoSheet],
   caja: [p => p.tipo === "empleado" ? "Nueva caja del equipo" : "Nueva cuenta de la casa", CajaSheet], categoria: ["Nueva categoría", CategoriaSheet], mov: ["Movimiento", MovSheet],
-  reporte: ["Reporte del mes", ReporteSheet], recibo: ["Recibo de pago", ReciboSheet], plato: ["Elegir plato", PlatoSheet], receta: [(p, S) => p.id ? "Plato" : "Nuevo plato", RecetaSheet], menuEstadia: ["Menú de la estadía", MenuEstadiaSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
+  reporte: ["Reporte del mes", ReporteSheet], recibo: ["Recibo de pago", ReciboSheet], plato: ["Elegir plato", PlatoSheet], receta: [(p, S) => p.id ? "Plato" : "Nuevo plato", RecetaSheet], menuEstadia: ["Menú de la estadía", MenuEstadiaSheet], presupuesto: ["Presupuesto", PresupuestoSheet], item: ["Inventario", ItemSheet], nuevoItem: ["Nuevo artículo", NuevoItemSheet],
   persona: [p => p.id ? "Persona" : "Agregar a la nómina", PersonaSheet], prestamo: ["Préstamo o adelanto", PrestamoSheet], pagoNom: ["Pagar sueldo", PagoNominaSheet], fijo: [p => p.id ? "Gasto fijo" : "Nuevo gasto fijo", FijoSheet]
 };

@@ -33,8 +33,8 @@ export function excelMes(S, y, mo) {
     ["Ocupación", { v: R.occ / 100, f: "pct" }],
     ["Noches ocupadas", `${R.nights} de ${R.days}`],
     [],
-    [{ v: "Gastos por categoría", b: true }, { v: "Monto", b: true }, { v: "% del total", b: true }],
-    ...R.cats.map(c => [c.name, usd(c.v), { v: c.pct / 100, f: "pct" }]),
+    [{ v: "Gastos por categoría", b: true }, { v: "Monto", b: true }, { v: "% del total", b: true }, { v: "Presupuesto", b: true }, { v: "Diferencia", b: true }],
+    ...R.cats.map(c => [c.name, usd(c.v), { v: c.pct / 100, f: "pct" }, c.b ? usd(c.b) : "—", c.b ? usd(c.b - c.v) : ""]),
     ...(R.cats.length ? [] : [["Sin gastos anotados este mes"]]),
     [],
     [{ v: "Últimos seis meses", b: true }, { v: "Ingresos", b: true }, { v: "Gastos", b: true }, { v: "Ganancia", b: true }],
@@ -67,7 +67,7 @@ export function excelMes(S, y, mo) {
     { v: sal[c.id] || 0, f: c.cur === "VES" ? "bs" : "usd" }]);
 
   const hojas = [
-    { name: "Resumen", cols: [44, 18, 16, 16], rows: resumen, head: 0 },
+    { name: "Resumen", cols: [44, 18, 16, 16, 16], rows: resumen, head: 0 },
     { name: "Movimientos", head: 1, cols: [12, 20, 20, 20, 34, 24, 24, 15, 8, 12, 14, 18, 12, 14],
       rows: [["Fecha", "Tipo", "Categoría", "Subcategoría", "Concepto", "Sale de", "Entra a", "Monto", "Moneda", "Tasa", "Equivale en $", "Anotado por", "Factura", "Verificación"],
         ...filasMov, ...(movs.length ? [[], ["", "", "", "", { v: "Total de gastos del mes", b: true }, "", "", "", "", "", { v: totGasto, f: "usd", b: true }]] : [["No hay movimientos este mes"]])] },
