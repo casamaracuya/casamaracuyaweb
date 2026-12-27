@@ -9,6 +9,7 @@ import { MenuStudio } from "./docs.jsx";
 import { Recetario, MenuPlan, porAprobar, estadoMenu } from "./menuestadia.jsx";
 import { abiertas as cxpAbiertas, faltaDe, venceTxt } from "./cxp.jsx";
 import { histLine } from "./cobros.jsx";
+import { Flujo, avisoFlujo } from "./flujo.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
@@ -127,6 +128,9 @@ export function Hoy() {
   // 0046: facturas por pagar vencidas o que vencen en 3 días (Dirección y Administración).
   if (S.cxp && see(["direccion", "admin"])) cxpAbiertas(S).filter(c => c.due <= addDays(TODAY, 3)).forEach(c => al.push({ i: "receipt", c: c.due < TODAY ? "var(--danger-bg)" : "var(--s-pre-bg)", k: c.due < TODAY ? "var(--danger)" : "var(--s-pre-ink)",
     t: `${c.due < TODAY ? "Factura vencida" : "Por pagar"}: ${(S.provs || []).find(p => p.id === c.prov)?.name || "proveedor"}`, s: `${c.cur === "VES" ? "Bs. " + faltaDe(S, c).toLocaleString("es-VE") : money(faltaDe(S, c))} · ${venceTxt(c.due)}`, on: () => openSheet("cuenta", { id: c.id }) }));
+  // 0047: si el flujo de caja prevé que el saldo baje del colchón (o de cero) en los próximos 30 días.
+  if (see(["direccion", "admin"])) { const fl = avisoFlujo(S); if (fl) al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: fl.colchon ? `El ${fdate(fl.fecha)} el saldo quedaría debajo del colchón` : `El ${fdate(fl.fecha)} el saldo quedaría en negativo`,
+    s: `Quedaría en ${money(fl.saldo)}${fl.colchon ? `; tu colchón es de ${money(fl.colchon)}` : ""} · Ver el flujo de caja`, to: "flujo" }); }
   // Tareas sin dueño en tu área.
   if (!["direccion","recepcion"].includes(role)) { const free = S.tasks.filter(t => t.area === role && !t.done && !t.who && t.due <= TODAY).length;
     if (free) al.push({ i: "tareas", c: "var(--arena)", k: "var(--alga)", t: `${free} ${free === 1 ? "tarea sin asignar" : "tareas sin asignar"} en tu área`, s: "Tómala para que el equipo sepa que la tienes", to: "tareas" }); }
@@ -550,7 +554,7 @@ export function Reportes() {
   return <>
     <Head title="Reportes" lead="Ingresos y ocupación del año, para decidir cuándo sacar promociones.">
       <div className="stats"><div className="stat"><b>{money(total)}</b><span>ingresos en {y}</span></div><div className="stat"><b>{nightsY}</b><span>noches vendidas</span></div><div className="stat"><b>{occ == null ? "—" : <>{occ}<small>%</small></>}</b><span>ocupación{y === T0.getFullYear() ? " hasta hoy" : ""}</span></div></div></Head>
-    {["direccion","admin"].includes(role) && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain press" onClick={() => openSheet("reporte")}><Icon n="receipt" w="f" />Reporte del mes en PDF</button></div>}
+    {["direccion","admin"].includes(role) && <div className="btns" style={{ marginTop: 18 }}><button className="btn plain press" onClick={() => openSheet("reporte")}><Icon n="receipt" w="f" />Reporte del mes en PDF</button><L className="btn plain press" to="flujo"><Icon n="reportes" w="f" />Flujo de caja</L></div>}
     <div className="year-nav"><button className="icon-btn press" onClick={() => setY(y - 1)} aria-label="Año anterior"><Icon n="chevL" c="s" /></button><b>{y}</b><button className="icon-btn press" onClick={() => setY(y + 1)} disabled={y >= T0.getFullYear() + 1} aria-label="Año siguiente"><Icon n="chev" c="s" /></button></div>
 
     {tips.length > 0 && <section className="sec"><div className="sec-h">Ideas para promociones</div><div className="group">{tips.map((t, i) => <div key={i} className="row" style={{ alignItems: "flex-start" }}><span className="ico" style={{ background: "var(--sol)", color: "var(--alga)" }}><Icon n="sparkle" c="s" w="f" /></span><span className="grow" style={{ whiteSpace: "normal", fontWeight: 600 }}>{t}</span></div>)}</div></section>}
@@ -706,4 +710,4 @@ export function Control() {
   </>;
 }
 
-export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, nomina: Nomina, fijos: Fijos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, equipo: Equipo, mas: Mas };
+export const VIEW_CMP = { gastos: Gastos, inventario: Inventario, nomina: Nomina, fijos: Fijos, control: Control, solicitudes: Solicitudes, hoy: Hoy, reservas: Reservas, calendario: Calendario, huespedes: Huespedes, tareas: Tareas, cocina: Cocina, casa: Casa, pagos: Pagos, tarifas: Tarifas, reportes: Reportes, flujo: Flujo, equipo: Equipo, mas: Mas };

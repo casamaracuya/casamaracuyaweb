@@ -1,12 +1,14 @@
 // «Descargar en Excel» del Reporte del mes: el balance y todos los movimientos de un mes,
 // para revisarlos, filtrarlos o pasárselos a quien lleve las cuentas.
-// Hojas: Resumen · Movimientos (gastos, asignaciones, aportes, cambios…) · Ingresos (pagos de reservas) · Saldos.
+// Hojas: Resumen · Movimientos (gastos, asignaciones, aportes, cambios…) · Ingresos (pagos de reservas) · Saldos ·
+// Por pagar hoy · Flujo 90 días (la proyección desde hoy, por semana).
 // Cuadra con el PDF: usa buildReport() para los totales.
 import { libroExcel, bajarArchivo } from "./excel.js";
 import { buildReport } from "./docs.jsx";
 import { TIPO, cajaNombre } from "./gastos.jsx";
 import { saldos } from "./hoydir.jsx";
 import { abiertas, faltaDe } from "./cxp.jsx";
+import { proyectar } from "./flujo-calc.js";
 
 const pad2 = n => String(n).padStart(2, "0");
 const usd = v => ({ v, f: "usd" });
@@ -81,6 +83,7 @@ export function excelMes(S, y, mo) {
         ...abiertas(S).map(c => [(S.provs || []).find(p => p.id === c.prov)?.name || "", c.num, { v: c.date, f: "fecha" }, { v: c.due, f: "fecha" }, c.cur === "VES" ? "Bs." : "$",
           { v: c.amount, f: c.cur === "VES" ? "bs" : "usd" }, { v: faltaDe(S, c), f: c.cur === "VES" ? "bs" : "usd" }, c.concept, c.state === "abonada" ? "Abonada" : c.due < R.emitido ? "Vencida" : "Pendiente"]),
         ...(abiertas(S).length ? [] : [["No hay facturas por pagar"]])] }] : []),
+    ...(S.colchon !== undefined ? [flujoHoja(S)] : []),
   ];
   return { blob: libroExcel(hojas), nombre: `Casa Maracuya - Balance ${pad2(mo + 1)}-${y}.xlsx`, filas: movs.length + pagos.length };
 }
@@ -88,4 +91,17 @@ export function excelMes(S, y, mo) {
 export async function descargarExcelMes(S, y, mo) {
   const { blob, nombre } = excelMes(S, y, mo);
   await bajarArchivo(blob, nombre);
+}
+
+// La proyección de los próximos 90 días desde hoy, por semana (es un estimado, no un saldo real).
+function flujoHoja(S) {
+  const P = proyectar(S, { dias: 90, colchon: S.colchon });
+  return { name: "Flujo 90 días", head: 1, cols: [12, 12, 14, 14, 14, 44],
+    rows: [["Desde", "Hasta", "Entra", "Sale", "Saldo al cierre", "Lo principal de la semana"],
+      [{ v: P.serie[0].fecha, f: "fecha" }, "", "", "", { v: P.inicio, f: "usd" }, "Saldo de hoy"],
+      ...P.semanas.map(w => [{ v: w.desde, f: "fecha" }, { v: w.hasta, f: "fecha" }, usd(w.entra), usd(w.sale), usd(w.saldo),
+        w.det.slice(0, 3).map(e => `${e.txt} ${e.monto < 0 ? "−" : "+"}$${Math.round(Math.abs(e.monto)).toLocaleString("es-VE")}`).join(" · ")]),
+      [], [P.colchon ? `Colchón mínimo: $${P.colchon.toLocaleString("es-VE")}` : "Sin colchón mínimo"],
+      [P.bajo ? `Aviso: el ${P.bajo.fecha} el saldo quedaría en $${Math.round(P.bajo.saldo).toLocaleString("es-VE")}` : "El saldo no baja del colchón en estos 90 días"],
+      ["Estimado con los saldos por cobrar, la nómina, los gastos fijos, las facturas y el presupuesto. No es un saldo real."]] };
 }

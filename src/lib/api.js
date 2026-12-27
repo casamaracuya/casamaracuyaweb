@@ -156,6 +156,9 @@ const real = {
     const [pv, cx] = await Promise.all([supabase.from("proveedores").select("*").order("nombre"), supabase.from("cuentas_pagar").select("*").order("vence")]);
     S.provs = pv.error ? null : pv.data.map(p => ({ id: p.id, name: p.nombre, rif: p.rif || "", phone: p.telefono || "", email: p.email || "", cat: p.categoria || "", notes: p.notas || "", active: p.activo }));
     S.cxp = cx.error ? null : cx.data.map(c => ({ id: c.id, prov: c.proveedor_id, num: c.numero || "", date: c.fecha, due: c.vence, cur: c.moneda, amount: +c.monto, cat: c.categoria, concept: c.concepto || "", photo: c.foto_path, state: c.estado, why: c.motivo || "", at: ms(c.creada) }));
+    // 0047: el colchón mínimo del flujo de caja (solo lo leen Dirección y Administración). undefined = aún sin la migración.
+    const af = await supabase.from("ajustes_finanzas").select("colchon_usd").limit(1);
+    S.colchon = af.error ? undefined : (af.data?.[0]?.colchon_usd != null ? +af.data[0].colchon_usd : null);
     // 0045: presupuesto mensual por categoría (solo lo leen Dirección y Administración).
     const bu = await supabase.from("presupuestos").select("categoria, mes, monto_usd");
     S.budget = {}; (bu.error ? [] : bu.data).forEach(x => { const o = (S.budget[x.categoria] ||= { all: null, m: {} }); if (x.mes) o.m[x.mes.slice(0, 7)] = +x.monto_usd; else o.all = +x.monto_usd; });
@@ -201,7 +204,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","ajustes_finanzas","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -274,6 +277,7 @@ const real = {
   async pagarCuenta(_S, p, file) { const comprobante_path = file ? await subirFactura(file) : ""; return ok(await supabase.rpc("pagar_cuenta", { p: { ...p, comprobante_path } })); },
   async anularCuenta(_S, id, motivo) { ok(await supabase.rpc("anular_cuenta", { p_id: id, p_motivo: motivo })); },
   async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
+  async guardarColchon(_S, monto) { ok(await supabase.rpc("guardar_colchon", { p_monto: monto })); },
   async quitarPresupuesto(_S, cat, mes) { ok(await supabase.rpc("quitar_presupuesto", { p_categoria: cat, p_mes: mes })); },
   async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },
   async devolverMenu(_S, id, nota) { ok(await supabase.rpc("devolver_menu", { p_reserva: id, p_nota: nota })); },
