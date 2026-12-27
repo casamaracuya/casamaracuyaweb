@@ -152,6 +152,9 @@ const real = {
     S.cajas = cj.error ? [] : cj.data.map(c => ({ id: c.id, name: c.nombre, cur: c.moneda, kind: c.tipo, owner: c.dueno, method: c.metodo || null, active: c.activa !== false, since: (c.creada || "").slice(0, 10) }));
     S.movs = mv.error ? [] : mv.data.map(m => ({ id: m.id, type: m.tipo, date: m.fecha, from: m.caja_origen, to: m.caja_destino, amount: +m.monto, amountTo: m.monto_destino != null ? +m.monto_destino : null,
       rate: m.tasa != null ? +m.tasa : null, usd: +m.monto_usd || 0, cat: m.categoria || "", sub: m.subcategoria || "", concept: m.concepto || "", proof: m.comprobante_path, check: m.verificacion || "", by: m.creado_por, at: ms(m.creado), fijo: m.gasto_fijo_id || null, mesFijo: m.mes_fijo || null }));
+    // 0045: presupuesto mensual por categoría (solo lo leen Dirección y Administración).
+    const bu = await supabase.from("presupuestos").select("categoria, mes, monto_usd");
+    S.budget = {}; (bu.error ? [] : bu.data).forEach(x => { const o = (S.budget[x.categoria] ||= { all: null, m: {} }); if (x.mes) o.m[x.mes.slice(0, 7)] = +x.monto_usd; else o.all = +x.monto_usd; });
     S.cats = {}; (cg.error ? [] : cg.data).filter(c => c.activa !== false).forEach(c => { S.cats[c.clave] = { name: c.nombre, parent: c.padre || null, order: c.orden }; });
     // Inventario por área (0039). Si las tablas aún no existen, queda vacío.
     const desde = new Date(Date.now() - 120 * 864e5).toISOString();
@@ -194,7 +197,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -261,6 +264,8 @@ const real = {
   async ponerPlato(_S, p) { ok(await supabase.rpc("poner_plato", { p })); },
   async enviarMenu(_S, id) { ok(await supabase.rpc("enviar_menu", { p_reserva: id })); },
   async aprobarMenu(_S, id) { ok(await supabase.rpc("aprobar_menu", { p_reserva: id })); },
+  async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
+  async quitarPresupuesto(_S, cat, mes) { ok(await supabase.rpc("quitar_presupuesto", { p_categoria: cat, p_mes: mes })); },
   async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },
   async devolverMenu(_S, id, nota) { ok(await supabase.rpc("devolver_menu", { p_reserva: id, p_nota: nota })); },
   async crearItem(_S, p) { return ok(await supabase.rpc("crear_item", { p })); },
@@ -426,6 +431,13 @@ export async function portalEntrar(codigo, apellido) {
 export async function portalGuardarFicha(codigo, apellido, parte, datos) {
   if (!supabase) throw new Error("Sin conexión con la base de datos");
   return ok(await supabase.rpc("portal_guardar_ficha", { p_codigo: codigo, p_apellido: apellido, p_parte: parte, p: datos }));
+}
+
+// Antes de guardar un gasto: ¿con este monto la categoría va bien, cerca o se pasa? (0045). Sin cifras para quien no es jefe.
+export async function presupuestoAviso(cat, usd, fecha) {
+  if (!supabase || !cat) return null;
+  const r = await supabase.rpc("presupuesto_aviso", { p_categoria: cat, p_monto_usd: usd, p_fecha: fecha });
+  return r.error ? null : r.data;
 }
 
 // El huésped elige una comida abierta de su menú (0043). Devuelve lo mismo que portalEntrar, o {ok:false, error}.

@@ -4,6 +4,7 @@ import "./docs.css";
 import { useMC, Icon, Seg } from "./ui.jsx";
 import { TODAY, fdate, MES, MESL, DIA, DIAL, PLAN, ROLES, parse, addDays, diff, season, rateKind, rateKey, rateKeyIn, can, cupo, ocupadas, frange, normCot, cotCorto, BASE_GUESTS, MIN_ALTA } from "./util.js";
 import { useNavigate } from "react-router-dom";
+import { presupuestoDe } from "./presupuesto.jsx";
 import { T as WEB } from "../site/i18n.js";
 import { NORMAS } from "../site/normas-data.js";
 import { WHATSAPP, EMAIL } from "../lib/contacto.js";
@@ -736,7 +737,7 @@ export function buildReport(S, y, mo) {
   const A = meses[5], P = meses[4];
   const { days, n } = nightsIn(y, mo);
   const g = gastosDe(pre); const porCat = {}; g.forEach(m => { const k = S.cats?.[m.cat]?.parent || m.cat; porCat[k] = (porCat[k] || 0) + m.usd; });
-  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: S.cats?.[k]?.name || k || "Sin categoría", v, pct: A.gas ? Math.round(v / A.gas * 100) : 0 }));
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: S.cats?.[k]?.name || k || "Sin categoría", v, pct: A.gas ? Math.round(v / A.gas * 100) : 0, b: presupuestoDe(S, k, pre) }));
   const fin0 = `${y}-${pad2(mo + 1)}-${pad2(days)}`, ini = `${pre}-01`;
   const estadias = S.reservas.filter(r => ["confirmada", "casa", "finalizada"].includes(r.state) && r.in <= fin0 && r.out > ini).sort((a, b) => a.in < b.in ? -1 : 1)
     .map(r => ({ name: S.guests[r.g]?.name || "—", fechas: frange(r.in, r.out), people: r.people, total: r.total || 0, debe: Math.max(0, (r.total || 0) - (r.paid || 0)), plan: PLAN[r.plan]?.short || "" }));
@@ -767,7 +768,7 @@ export function reportSpec(R) {
     ...R.meses.map((m, i) => ({ key: `m${i}`, keep: i < 5, el: <div className={`dz-tr ${i === 5 ? "last rp-on" : ""}`} style={c6}><span>{cap(MESL[m.mo])} {m.y}</span>
       <span className="n">{usd(m.ing)}</span><span className="n">{usd(m.gas)}</span><span className={`n ${m.gan < 0 ? "rp-neg" : ""}`}><b>{usd(m.gan)}</b></span></div> })),
     ...(R.cats.length ? [sec("hc", "En qué se fue", "el dinero"),
-      ...R.cats.map((c, i) => ({ key: `c${i}`, gap: i ? 0 : 12, el: <div className="dz-calc rp-cat"><span>{c.name}<i style={{ "--w": `${c.pct}%` }} /></span><span className="n">{usd(c.v)} <small>· {c.pct} %</small></span></div> })),
+      ...R.cats.map((c, i) => ({ key: `c${i}`, gap: i ? 0 : 12, el: <div className={`dz-calc rp-cat ${c.b && c.v > c.b ? "over" : ""}`}><span>{c.name}<i style={{ "--w": `${c.pct}%` }} /></span><span className="n">{usd(c.v)} <small>· {c.b ? (c.v > c.b ? `se pasó ${usd(c.v - c.b)} de ${usd(c.b)}` : `${Math.round(c.v / c.b * 100)} % de ${usd(c.b)}`) : `${c.pct} %`}</small></span></div> })),
       { key: "ct", el: <div className="dz-calc tot"><span>Total de gastos</span><span className="n">{usd(R.A.gas)}</span></div> }] : []),
     sec("he", "Estadías", "del mes"),
     ...(R.estadias.length ? R.estadias.map((e, i) => ({ key: `e${i}`, gap: i ? 0 : 12, keep: i < R.estadias.length - 1 && i < 1, el: <div className={`dz-tr ${i === R.estadias.length - 1 ? "last" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) 150px 110px 110px" }}>

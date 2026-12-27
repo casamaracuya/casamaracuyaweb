@@ -5,6 +5,7 @@ import { T0, TODAY, MES, MESL, ROLES, money, fdate } from "./util.js";
 import { saldos, bs } from "./hoydir.jsx";
 import { leerFotoComprobante } from "../lib/api.js";
 import { QueCompraste, filasCompra } from "./inventario.jsx";
+import { Presupuesto, AvisoPresupuesto } from "./presupuesto.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
@@ -63,6 +64,8 @@ export function Gastos() {
       <p>Crea las cuentas de la casa (Zelle, Binance, banco en bolívares, efectivo) y la caja de quien maneja dinero. Todas arrancan en 0; desde ese día, los pagos de las reservas entran solos a la cuenta del mismo método.</p>
       <div className="gx-more"><button className="btn small press" onClick={() => openSheet("caja", { tipo: "casa" })}>Nueva cuenta de la casa</button><button className="btn small plain press" onClick={() => openSheet("caja", { tipo: "empleado" })}>Nueva caja del equipo</button></div></div></section>
       : <Empty icon="gastos">Todavía no tienes una caja asignada. Pídesela a Administración.</Empty>)}
+
+    {jefe && !sinNada && <Presupuesto />}
 
     {jefe && casa.length > 0 && <section className="sec"><div className="sec-h"><h2>Cuentas de la casa</h2><button onClick={() => openSheet("caja", { tipo: "casa" })}>Agregar</button></div>
       <div className="group dh-list">{casa.map(c => <div key={c.id} className="row">
@@ -186,7 +189,8 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
 
     {tipo === "gasto" && <section className="sec"><div className="sec-h">Categoría</div>
       <Chips value={cat} onChange={v => { setCat(v); setSub(""); }} label="Categoría" options={cats.map(([k, c]) => [k, c.name])} />
-      {subs.length > 0 && <div style={{ marginTop: 8 }}><Chips value={sub} onChange={setSub} label="Subcategoría" options={[["", "General"], ...subs.map(([k, c]) => [k, c.name])]} /></div>}</section>}
+      {subs.length > 0 && <div style={{ marginTop: 8 }}><Chips value={sub} onChange={setSub} label="Subcategoría" options={[["", "General"], ...subs.map(([k, c]) => [k, c.name])]} /></div>}
+      <AvisoPresupuesto cat={sub || cat} usd={cur === "VES" ? (tasa && n > 0 ? n / tasa : 0) : n} fecha={fecha} /></section>}
 
     {tipo === "gasto" && !gf && <QueCompraste rows={compra} setRows={setCompra} cur={cur} />}
 

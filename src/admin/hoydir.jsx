@@ -1,5 +1,6 @@
 // «Hoy» de Dirección (spec docs/specs/gastos.md): un resumen del negocio, sin solicitudes ni seguimientos.
 import { useState } from "react";
+import { madres, presupuestoDe, gastadoPorMadre, estadoDe } from "./presupuesto.jsx";
 import { Link } from "react-router-dom";
 import { useMC, Icon, Head } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, DIAL, HOLDS, PLAN, frange, rel, money, monthStats, nights, initials, ROLES, addDays } from "./util.js";
@@ -49,8 +50,11 @@ export default function HoyDireccion({ al, AlertRow }) {
   const G = id => S.guests[id] || {};
 
   // En qué se fue el dinero, y cuánto subió cada categoría contra el mes anterior.
-  const porCat = {}, catP = {}; g.forEach(x => { porCat[x.cat] = (porCat[x.cat] || 0) + x.usd; }); P.g.forEach(x => { catP[x.cat] = (catP[x.cat] || 0) + x.usd; });
+  // Por categoría madre (las subcategorías suman a su madre), y contra el presupuesto del mes (0045).
+  const porCat = gastadoPorMadre(S, pre), catP = gastadoPorMadre(S, prev.pre);
+  madres(S).forEach(([kk]) => { if (presupuestoDe(S, kk, pre) && !porCat[kk]) porCat[kk] = 0; });
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]); const catMax = cats[0]?.[1] || 1;
+  const conB = cats.filter(([kk]) => presupuestoDe(S, kk, pre)), totB = conB.reduce((s, [kk]) => s + presupuestoDe(S, kk, pre), 0), totG = conB.reduce((s, [, v]) => s + v, 0);
 
   // Dinero en manos del equipo: cajas de empleados, agrupadas por persona.
   const sal = saldos(S), gente = {};
@@ -106,8 +110,11 @@ export default function HoyDireccion({ al, AlertRow }) {
       </div></section>
 
     <section className="sec"><div className="sec-h"><h2>Gastos {k === 0 ? "del mes" : `de ${MESL[mo]}`}</h2><Link to="/admin/gastos">Ver todo</Link></div>
-      <div className="group dh-list">{cats.length ? cats.slice(0, 6).map(([k, v]) => { const c = S.cats?.[k] || { name: k };
-        return <div key={k} className="row dh-cat"><span className="grow"><span className="t">{c.name}</span><i style={{ "--w": `${v / catMax * 100}%` }} /></span><span className="dh-pc">{catP[k] && v > catP[k] * 1.25 ? <em title={`En ${MESL[pm]}: ${money(catP[k])}`}>▲ {Math.round((v / catP[k] - 1) * 100)} %</em> : `${Math.round(v / gas * 100)} %`}</span><span className="dh-amt">{money(v)}</span></div>; })
+      {totB > 0 && <p className={`pr-tot ${totG > totB ? "pasa" : ""}`}>{totG > totB ? `Se pasó del presupuesto por ${money(totG - totB)}` : `Quedan ${money(totB - totG)} de ${money(totB)}`}{k === 0 && totG <= totB ? " para el resto del mes" : ""}</p>}
+      <div className="group dh-list">{cats.length ? cats.slice(0, 7).map(([kk, v]) => { const c = S.cats?.[kk] || { name: kk }; const b = presupuestoDe(S, kk, pre), est = estadoDe(v, b);
+        return <div key={kk} className={`row dh-cat ${est}`}><span className="grow"><span className="t">{c.name}{b ? <small className="dh-bud"> · {est === "pasa" ? `se pasó por ${money(v - b)}` : `${Math.round(v / b * 100)} % de ${money(b)}`}</small> : null}</span>
+          <i style={{ "--w": `${b ? Math.min(100, v / b * 100) : v / catMax * 100}%` }} /></span>
+          <span className="dh-pc">{catP[kk] && v > catP[kk] * 1.25 ? <em title={`En ${MESL[pm]}: ${money(catP[kk])}`}>▲ {Math.round((v / catP[kk] - 1) * 100)} %</em> : gas ? `${Math.round(v / gas * 100)} %` : ""}</span><span className="dh-amt">{money(v)}</span></div>; })
         : <div className="row"><span className="st">Todavía no hay gastos este mes.</span></div>}</div></section>
 
     <section className="sec"><div className="sec-h"><h2>En manos del equipo</h2><span className="dh-sum">{money(enManos)}</span></div>
