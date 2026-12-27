@@ -1,7 +1,7 @@
 // «Descargar en Excel» del Reporte del mes: el balance y todos los movimientos de un mes,
 // para revisarlos, filtrarlos o pasárselos a quien lleve las cuentas.
 // Hojas: Resumen · Movimientos (gastos, asignaciones, aportes, cambios…) · Ingresos (pagos de reservas) · Saldos ·
-// Por pagar hoy · Flujo 90 días (la proyección desde hoy, por semana).
+// Por pagar hoy · Flujo 90 días (la proyección desde hoy, por semana) · Rentabilidad (cada estadía del mes).
 // Cuadra con el PDF: usa buildReport() para los totales.
 import { libroExcel, bajarArchivo } from "./excel.js";
 import { buildReport } from "./docs.jsx";
@@ -9,6 +9,8 @@ import { TIPO, cajaNombre } from "./gastos.jsx";
 import { saldos } from "./hoydir.jsx";
 import { abiertas, faltaDe } from "./cxp.jsx";
 import { proyectar } from "./flujo-calc.js";
+import { rentaMes } from "./rentabilidad-calc.js";
+import { PLAN, TODAY } from "./util.js";
 
 const pad2 = n => String(n).padStart(2, "0");
 const usd = v => ({ v, f: "usd" });
@@ -84,6 +86,7 @@ export function excelMes(S, y, mo) {
           { v: c.amount, f: c.cur === "VES" ? "bs" : "usd" }, { v: faltaDe(S, c), f: c.cur === "VES" ? "bs" : "usd" }, c.concept, c.state === "abonada" ? "Abonada" : c.due < R.emitido ? "Vencida" : "Pendiente"]),
         ...(abiertas(S).length ? [] : [["No hay facturas por pagar"]])] }] : []),
     ...(S.colchon !== undefined ? [flujoHoja(S)] : []),
+    rentaHoja(S, y, mo),
   ];
   return { blob: libroExcel(hojas), nombre: `Casa Maracuya - Balance ${pad2(mo + 1)}-${y}.xlsx`, filas: movs.length + pagos.length };
 }
@@ -104,4 +107,17 @@ function flujoHoja(S) {
       [], [P.colchon ? `Colchón mínimo: $${P.colchon.toLocaleString("es-VE")}` : "Sin colchón mínimo"],
       [P.bajo ? `Aviso: el ${P.bajo.fecha} el saldo quedaría en $${Math.round(P.bajo.saldo).toLocaleString("es-VE")}` : "El saldo no baja del colchón en estos 90 días"],
       ["Estimado con los saldos por cobrar, la nómina, los gastos fijos, las facturas y el presupuesto. No es un saldo real."]] };
+}
+
+// Cuánto dejó cada estadía que terminó en el mes.
+function rentaHoja(S, y, mo) {
+  const M = rentaMes(S, y, mo, TODAY), T = M.total;
+  const pc = p => p == null ? "" : { v: p / 100, f: "pct" };
+  return { name: "Rentabilidad", head: 1, cols: [24, 12, 12, 10, 8, 14, 14, 14, 10, 14, 14],
+    rows: [["Huésped", "Llegada", "Salida", "Plan", "Noches", "Cobrado", "Costos directos", "Dejó", "%", "Costos de la casa", "Después de la casa"],
+      ...M.filas.map(x => [(S.guests?.[x.r.g]?.name || x.r.code || ""), { v: x.r.in, f: "fecha" }, { v: x.r.out, f: "fecha" }, PLAN[x.r.plan]?.short || x.r.plan, x.noches,
+        usd(x.cobrado), usd(x.directos), usd(x.deja), pc(x.pct), usd(x.casa), usd(x.despues)]),
+      ...(M.filas.length ? [[], [{ v: "Total del mes", b: true }, "", "", "", T.noches, { v: T.cobrado, f: "usd", b: true }, { v: T.directos, f: "usd", b: true }, { v: T.deja, f: "usd", b: true }, pc(T.pct), { v: T.casa, f: "usd", b: true }, { v: T.despues, f: "usd", b: true }]]
+        : [["No hay estadías que terminen este mes"]]),
+      [], ["Costos directos: lo usado del inventario con la reserva y los gastos marcados para ella. Costos de la casa: nómina y gastos fijos del mes, repartidos entre las noches vendidas."]] };
 }

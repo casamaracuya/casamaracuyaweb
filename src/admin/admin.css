@@ -960,3 +960,11 @@ button.row:active,a.row:active{background:var(--fill)}
 .fl-det li small{font-size:12px;color:var(--ink3);font-weight:600}
 .fl-det li b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fl-notas .sec-f{margin:0 0 8px}
+
+/* ---------- Rentabilidad por estadía (0048) ---------- */
+.rt-kv .rt-l .k{font-weight:600;color:var(--ink2);padding-left:12px}
+.rt-kv .rt-l .k small{color:var(--ink3);font-size:12px}
+.rt-kv .rt-l .val{color:var(--ink2);font-variant-numeric:tabular-nums}
+.rt-kv .rt-tot .k,.rt-kv .rt-tot .val{font-weight:800}
+.rt-kv .val small{font-weight:700;color:var(--ink3)}
+.rt-kv .rt-tot.fl-neg .val{color:#B5432F}

@@ -1,12 +1,13 @@
 // Gastos, cajas y dinero del equipo (spec docs/specs/gastos.md · migración 0038).
 import { useState } from "react";
 import { useMC, Icon, Head, Chips, Seg, Err, Empty } from "./ui.jsx";
-import { T0, TODAY, MES, MESL, ROLES, money, fdate } from "./util.js";
+import { T0, TODAY, MES, MESL, ROLES, money, fdate, frange } from "./util.js";
 import { saldos, bs } from "./hoydir.jsx";
 import { leerFotoComprobante } from "../lib/api.js";
 import { QueCompraste, filasCompra } from "./inventario.jsx";
 import { Presupuesto, AvisoPresupuesto } from "./presupuesto.jsx";
 import { PorPagar } from "./cxp.jsx";
+import { ParaEstadia } from "./rentabilidad.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
@@ -123,6 +124,7 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
   const [foto, setFoto] = useState(null), [lect, setLect] = useState(null);
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const [compra, setCompra] = useState([]);
+  const [estadia, setEstadia] = useState(""); // 0048: para qué estadía es el gasto (opcional)
   const tasa = S.tasa?.usd || null, n = num(amt), n2 = num(amt2);
   const mon = cur === "VES" ? "Bs." : "$";
 
@@ -167,7 +169,8 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
     const p = { tipo, fecha, monto: n, concepto: concept.trim(), caja_origen: tipo === "inyeccion" ? null : origen, caja_destino: tipo === "gasto" ? null : destino,
       categoria: tipo === "gasto" ? (sub || cat) : null, monto_destino: tipo === "cambio" ? n2 : null, tasa: tipo === "cambio" ? (cur === "USD" ? n2 / n : n / n2) : null, verificacion: verif?.nota || "" };
     const items = tipo === "gasto" ? filasCompra(compra) : [];
-    const e2 = await act(a => gf ? a.pagarGastoFijo({ ...p, gasto_fijo_id: gf.id, mes: fecha.slice(0, 7) }, foto) : items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto), { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
+    const e2 = await act(async a => { const id = await (gf ? a.pagarGastoFijo({ ...p, gasto_fijo_id: gf.id, mes: fecha.slice(0, 7) }, foto) : items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto));
+      if (estadia && !gf && tipo === "gasto" && id) { try { await a.marcarEstadia(id, estadia); } catch { /* el gasto ya quedó; la marca se puede poner luego */ } } return id; }, { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
     setBusy(false); if (e2) setErr(e2); else closeSheet(); };
 
   const cajaBtn = (c, on, set) => <button key={c.id} type="button" className="gx-caja press" aria-pressed={on === c.id} onClick={() => set(c.id)}>
@@ -196,6 +199,7 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
       <AvisoPresupuesto cat={sub || cat} usd={cur === "VES" ? (tasa && n > 0 ? n / tasa : 0) : n} fecha={fecha} /></section>}
 
     {tipo === "gasto" && !gf && <QueCompraste rows={compra} setRows={setCompra} cur={cur} />}
+    {tipo === "gasto" && !gf && <ParaEstadia value={estadia} onChange={setEstadia} />}
 
     {tipo !== "inyeccion" && <section className="sec"><div className="sec-h">Sale de</div>
       {origenes.length ? <div className="gx-cajas">{origenes.map(c => cajaBtn(c, origen, setOrigen))}</div>
@@ -276,6 +280,7 @@ export function MovSheet({ id }) {
       {row("Tipo", TIPO[m.type])}{row("Fecha", fdate(m.date))}{row("Categoría", S.cats?.[m.cat]?.name)}
       {row("Sale de", m.from && cajaNombre(S, (S.cajas || []).find(c => c.id === m.from)))}{row("Entra a", m.to && cajaNombre(S, (S.cajas || []).find(c => c.id === m.to)))}
       {m.type === "cambio" && row("Se recibió", enMon((S.cajas || []).find(c => c.id === m.to)?.cur, m.amountTo))}
+      {row("Para la estadía de", m.res && (() => { const r = (S.reservas || []).find(x => x.id === m.res); return r ? `${(S.guests?.[r.g]?.name || "").split(/\s+/)[0] || "un grupo"} · ${frange(r.in, r.out)}` : null; })())}
       {row("Lo anotó", S.team.find(t => t.id === m.by)?.name)}
     </div></section>
     {m.check && <div className={`quote ${m.check.startsWith("Coincide") ? "ok" : "warn"} verif`}><div className="q-h"><Icon n={m.check.startsWith("Coincide") ? "check" : "alert"} c="s" w="f" /><b>{m.check}</b></div></div>}
