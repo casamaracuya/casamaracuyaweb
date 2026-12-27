@@ -968,3 +968,14 @@ button.row:active,a.row:active{background:var(--fill)}
 .rt-kv .rt-tot .k,.rt-kv .rt-tot .val{font-weight:800}
 .rt-kv .val small{font-weight:700;color:var(--ink3)}
 .rt-kv .rt-tot.fl-neg .val{color:#B5432F}
+
+/* ---------- Menú por categorías ---------- */
+.side-g{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.side-h{padding:6px 12px 4px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--dock-ink2)}
+.side a.side-sub{min-height:36px;padding:7px 12px 7px 48px;font-size:14px;font-weight:600;color:var(--dock-ink2);position:relative}
+.side a.side-sub::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:1px;background:rgba(232,220,205,.18)}
+.side a.side-sub[aria-current="page"]{color:var(--alga)}
+.group.inset-ico .row.mas-sub{padding-left:68px;min-height:44px}
+.row.mas-sub .t{font-weight:600;color:var(--ink2)}
+.ico.mas-ico{background:none;color:var(--ink2)}
+.ico.mas-ico .i{width:22px;height:22px}

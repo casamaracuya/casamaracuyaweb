@@ -97,6 +97,28 @@ export const AMBITOS = {
 };
 export const NIVEL = { verde: "Excelente", amarillo: "Detalle a corregir", rojo: "Fallo en estándar" };
 export const VIEWS = { hoy:"Hoy", solicitudes:"Solicitudes", reservas:"Reservas", calendario:"Calendario", huespedes:"Huéspedes", tareas:"Tareas", cocina:"Cocina", casa:"La casa", pagos:"Ingresos", gastos:"Gastos", inventario:"Inventario", nomina:"Nómina", fijos:"Gastos fijos", tarifas:"Tarifas", reportes:"Reportes", flujo:"Flujo de caja", rentabilidad:"Rentabilidad", equipo:"Equipo", control:"Control", mas:"Más" };
+// El menú (barra lateral en PC y «Más» en el celular), por categoría. Cada opción puede llevar
+// subopciones debajo; si alguien no tiene la principal, sus subopciones suben a su lugar.
+export const MENU = [
+  ["Día a día", ["hoy", "solicitudes", "control", "tareas"]],
+  ["Reservas", ["reservas", "calendario", "huespedes", "tarifas"]],
+  ["Dinero", ["pagos", ["gastos", ["fijos", "nomina"]], ["reportes", ["flujo", "rentabilidad"]]]],
+  ["La casa", ["casa", "cocina", "inventario"]],
+  ["Equipo", ["equipo"]]
+];
+// Las categorías con las opciones que puede ver alguien (en el orden del menú). Lo que no esté en MENU va al final.
+export function menuDe(permitidas) {
+  const ok = new Set(permitidas), usadas = new Set();
+  const grupos = MENU.map(([t, xs]) => {
+    const items = [];
+    xs.forEach(x => { const [v, subs = []] = Array.isArray(x) ? x : [x, []]; const ss = subs.filter(s => ok.has(s)); [v, ...subs].forEach(k => usadas.add(k));
+      if (ok.has(v)) items.push({ v, sub: ss }); else ss.forEach(s => items.push({ v: s, sub: [] })); });
+    return { t, items };
+  }).filter(g => g.items.length);
+  const resto = permitidas.filter(v => !usadas.has(v) && v !== "mas");
+  if (resto.length) grupos.push({ t: "Otros", items: resto.map(v => ({ v, sub: [] })) });
+  return grupos;
+}
 // Áreas de las tareas, en el orden del organigrama.
 export const AREAS = { direccion:"Dirección", admin:"Administración", operaciones:"Operaciones", calidad:"Calidad", mantenimiento:"Áreas verdes", cocina:"Cocina", servicio:"Servicio", limpieza:"Housekeeping", recepcion:"Recepción" };
 export const AREAS_NUEVAS = Object.keys(AREAS);
