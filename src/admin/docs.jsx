@@ -803,12 +803,16 @@ export function ReporteSheet() {
   const P = usePaged(reportSpec(R));
   const holder = useRef();
   const download = () => printDoc(holder.current, `Reporte Casa Maracuyá - ${R.mes}`, toast).catch(e => { console.error("PDF", e); toast("No se pudo armar el PDF. Inténtalo de nuevo."); });
+  // Se carga solo al tocarlo: el armado del Excel no pesa en el resto del panel.
+  const excel = () => import("./finanzas-excel.js").then(m => m.descargarExcelMes(S, d.getFullYear(), d.getMonth()))
+    .catch(e => { console.error("Excel", e); toast("No se pudo armar el Excel. Inténtalo de nuevo."); });
   return <div className="form">
     <div className="dh-mes-nav rp-nav"><button type="button" className="press" onClick={() => setK(k - 1)} aria-label="Mes anterior"><Icon n="chevL" c="s" /></button>
       <span>{R.mes}</span><button type="button" className="press" onClick={() => setK(k + 1)} disabled={k >= 0} aria-label="Mes siguiente"><Icon n="chev" c="s" /></button></div>
     <Sheets P={P} holder={holder} overMsg="Algo no cupo en la hoja." />
-    <div className="btns"><button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button></div>
-    <p className="sec-f">En el teléfono se abre Compartir para mandarlo por WhatsApp. Es de uso interno: lleva ganancias y nómina.</p>
+    <div className="btns"><button type="button" className="btn press" onClick={download}><Icon n="receipt" w="f" />Descargar PDF</button>
+      <button type="button" className="btn plain press" onClick={excel}><Icon n="receipt" w="f" />Descargar en Excel</button></div>
+    <p className="sec-f">El PDF es el balance para leer; el Excel trae además cada movimiento y cada pago del mes para filtrarlos o revisarlos. En el teléfono se abre Compartir. Es de uso interno: lleva ganancias y nómina.</p>
   </div>;
 }
 

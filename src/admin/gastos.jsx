@@ -8,7 +8,7 @@ import { QueCompraste, filasCompra } from "./inventario.jsx";
 
 const pad = n => String(n).padStart(2, "0");
 const Mes = s => s[0].toUpperCase() + s.slice(1);
-const TIPO = { gasto: "Gasto", asignacion: "Asignación", devolucion: "Devolución", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", ajuste: "Ajuste", prestamo: "Préstamo o adelanto" };
+export const TIPO = { gasto: "Gasto", asignacion: "Asignación", devolucion: "Devolución", inyeccion: "Aporte de Dirección", cambio: "Cambio de divisas", ajuste: "Ajuste", prestamo: "Préstamo o adelanto" };
 const FILTROS = [["todo", "Todo"], ["gasto", "Gastos"], ["asignacion", "Asignaciones"], ["devolucion", "Devoluciones"], ["inyeccion", "Aportes"], ["cambio", "Cambios"]];
 const METODOS_CASA = ["Zelle", "Binance (USDT)", "Pago móvil", "Efectivo"];
 const enMon = (cur, v) => cur === "VES" ? bs(v) : money(v);
