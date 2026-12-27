@@ -1,7 +1,7 @@
 import { CotizarBs } from "./bs.jsx";
 import HoyDireccion from "./hoydir.jsx";
 import { Gastos } from "./gastos.jsx";
-import { Inventario, areasDe, porAcabarse, AREAS_INV, tocaContar } from "./inventario.jsx";
+import { Inventario, Despensa, areasDe, porAcabarse, AREAS_INV, tocaContar, rutaInv } from "./inventario.jsx";
 import { Nomina, Fijos, porPagar, estadoFijo, sueldoPeriodo } from "./nomina.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -111,13 +111,13 @@ export function Hoy() {
   }
   // Inventario (0039): lo que se está acabando en tu área; a Dirección, los faltantes y daños de la semana.
   if (AREAS_INV[role]) { const b = porAcabarse(S, [role]);
-    if (b.length) al.push({ i: "cart", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${b.length === 1 ? "1 cosa se está acabando" : `${b.length} cosas se están acabando`} en tu inventario`, s: b.slice(0, 3).map(i => i.name).join(", "), to: "inventario" }); }
+    if (b.length) al.push({ i: "cart", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `${b.length === 1 ? "1 cosa se está acabando" : `${b.length} cosas se están acabando`} en tu inventario`, s: b.slice(0, 3).map(i => i.name).join(", "), to: rutaInv(role) }); }
   if (see(["direccion","admin"])) { const sem = Date.now() - 7 * 864e5;
     (S.invMovs || []).filter(m => ["perdida","dano"].includes(m.type) && m.at >= sem).slice(0, 5).forEach(m => { const it = (S.inv || []).find(i => i.id === m.item); if (!it) return;
-      al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `${m.type === "dano" ? "Dañado" : "Falta"}: ${Math.abs(m.qty).toLocaleString("es-VE")} ${it.name}`, s: `${AREAS_INV[it.area]}${m.note ? ` · ${m.note}` : ""}`, to: "inventario" }); }); }
+      al.push({ i: "alert", c: "var(--danger-bg)", k: "var(--danger)", t: `${m.type === "dano" ? "Dañado" : "Falta"}: ${Math.abs(m.qty).toLocaleString("es-VE")} ${it.name}`, s: `${AREAS_INV[it.area]}${m.note ? ` · ${m.note}` : ""}`, to: rutaInv(it.area) }); }); }
   // 0050: el conteo del mes, a cada área (Operaciones, el suyo); a Dirección y Administración, los conteos con diferencias de la semana.
   if (S.conteos) { const mia = AREAS_INV[role] ? role : null;
-    if (mia && (S.inv || []).some(i => i.area === mia) && tocaContar(S, mia)) al.push({ i: "check", c: "var(--arena)", k: "var(--alga)", t: "Toca contar el inventario del mes", s: `${AREAS_INV[mia]}: cuenta lo que hay de verdad, el panel ajusta las diferencias`, to: "inventario" });
+    if (mia && (S.inv || []).some(i => i.area === mia) && tocaContar(S, mia)) al.push({ i: "check", c: "var(--arena)", k: "var(--alga)", t: "Toca contar el inventario del mes", s: `${AREAS_INV[mia]}: cuenta lo que hay de verdad, el panel ajusta las diferencias`, to: rutaInv(mia) });
     if (see(["direccion","admin"])) S.conteos.filter(c => c.dif > 0 && c.at >= Date.now() - 7 * 864e5).slice(0, 4).forEach(c => al.push({ i: "cart", c: c.usd < 0 ? "var(--danger-bg)" : "var(--s-pre-bg)", k: c.usd < 0 ? "var(--danger)" : "var(--s-pre-ink)",
       t: `Conteo de ${AREAS_INV[c.area]}: ${c.dif} ${c.dif === 1 ? "diferencia" : "diferencias"}`, s: `${c.usd < 0 ? "Faltó" : "Sobró"} el equivalente a ${money(Math.abs(c.usd))} · ${c.n} contados`, on: () => openSheet("conteoVer", { id: c.id }) })); }
   // Nómina y gastos fijos (0040): lo que toca pagar, a Dirección y Administración; cada gasto fijo, también a su responsable.
@@ -373,8 +373,11 @@ function MenuBox({ id, initial, ph = "Escribe aquí el menú. Se guarda solo." }
 }
 export function Cocina() {
   const { S, act, role } = useMC(); const buy = can(role, "compras");
-  const [seg, setSeg] = useState("fichas"); const [nuevo, setNuevo] = useState("");
-  const segs = <Seg value={seg} onChange={setSeg} label="Vista" options={[["fichas", "Fichas"], ["menu", "Menú"], ["recetario", "Recetario"], ["compras", "Compras"]]} />;
+  const [seg, setSeg] = useState(() => typeof location !== "undefined" && location.hash === "#despensa" ? "despensa" : "fichas"); const [nuevo, setNuevo] = useState("");
+  const conDespensa = areasDe(role).includes("cocina");
+  const segs = <Seg value={seg} onChange={setSeg} label="Vista" options={[["fichas", "Fichas"], ["menu", "Menú"], ["recetario", "Recetario"], ["compras", "Compras"], ...(conDespensa ? [["despensa", "Despensa"]] : [])]} />;
+  // El inventario de Cocina vive aquí (el resto de las áreas, en Inventario).
+  if (seg === "despensa" && conDespensa) return <><Head title="Cocina" lead="El inventario de la cocina: lo que se gasta, como harina o aceite, y lo que se cuenta, como ollas o la licuadora." />{segs}<Despensa /></>;
   if (seg === "menu") return <><Head title="Cocina" lead="El menú impreso de la mesa. Edítalo, guarda varios para irlos rotando y descárgalo en PDF." />{segs}<section className="sec"><MenuStudio /></section></>;
   if (seg === "recetario") return <><Head title="Cocina" lead="Los platos de la casa: cada uno una vez, con lo que lleva. De aquí se arma el menú de cada estadía." />{segs}<Recetario /></>;
   if (seg === "compras") {

@@ -55,7 +55,7 @@ export const ROLES = {
     hace: ["Riego y cuidado diario de jardines","Piscina: aspirado, cepillado y químicos","Lavado anti-salitre de la caminería y apoyo con bombas y planta"],
     recibe: "«Piscina, jardín y caminería» el día antes de cada llegada y cada daño con foto." },
   cocina: { name: "Cocina", sub: "Victoria · chef ejecutiva", icon: "chef", jefe: "operaciones",
-    tabs: ["hoy","cocina","inventario","huespedes","tareas"], more: [],
+    tabs: ["hoy","cocina","huespedes","tareas"], more: [],   // su inventario está en Cocina › Despensa
     ve: "Quién llega, cuántos son, su plan, alergias, dietas, bebidas y gustos.",
     hace: ["Planifica el menú con el grupo 24 horas antes","Lista de compras para Robert (PEPS en cavas y despensa)","Adapta las recetas a las alergias de la ficha"],
     recibe: "La ficha de cocina 7 días antes de cada llegada." },

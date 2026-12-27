@@ -991,3 +991,18 @@ button.row:active,a.row:active{background:var(--fill)}
 .iv-conteo .row label.grow{display:grid;gap:2px;flex:1 1 auto;min-width:0}
 .iv-conteo .row .field-in.iv-num{width:84px;flex:0 0 84px;max-width:84px}
 .iv-conteo .row .field-in.iv-dif{color:#8E2F20}
+
+/* ---------- Inventario por área: buscar y botones rápidos ---------- */
+.iv-tools{margin-top:16px}
+.iv-buscar{display:flex;align-items:center;gap:10px;padding:0 14px;height:44px;border-radius:14px;background:var(--paper);box-shadow:0 1px 0 var(--line);color:var(--ink3)}
+.iv-buscar input{all:unset;flex:1;min-width:0;font:600 15px/1 var(--f-ui);color:var(--ink)}
+.iv-buscar input::placeholder{color:var(--ink3)}
+.iv-row{display:flex;align-items:center;gap:10px}
+.iv-open{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:12px}
+.iv-open .grow{display:grid;gap:8px;flex:1;min-width:0}
+.iv-q{display:flex;gap:6px;flex:none}
+.iv-q button{all:unset;cursor:pointer;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 18px/1 var(--f-ui);color:var(--ink2);border:1px solid var(--line2)}
+.iv-q button:disabled{opacity:.3;cursor:default}
+.iv-q button:active{transform:scale(.94)}
+/* Cinco pestañas (Cocina): que quepan en el celular */
+.seg:has(> button:nth-child(5)) button{padding:0 4px;min-width:0;font-size:13px}
