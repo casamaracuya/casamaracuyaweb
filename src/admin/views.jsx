@@ -13,7 +13,7 @@ import { Flujo, avisoFlujo } from "./flujo.jsx";
 import { Rentabilidad } from "./rentabilidad.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
-import { TarjetaApp, estadoApp } from "./avisos.jsx";
+import { estadoApp } from "./avisos.jsx";
 import { PreciosExtras, enCasa as enCasaHoy, faltaExtras, PUEDEN_ANOTAR, VEN_CUENTA, money as moneyX } from "./extras.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, menuDe, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
   parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
@@ -153,7 +153,6 @@ export function Hoy() {
   if (dir) return <HoyDireccion al={al} AlertRow={AlertRow} />;
   return <>
     <Head eyebrow={<>{DIAL[d.getDay()]} {d.getDate()} de {MESL[d.getMonth()]}</>} title={<>{hi},<br /><em>{R.name.toLowerCase()}</em></>}><div className="stats">{stats}</div></Head>
-    <TarjetaApp />
     {feature}
     {al.length > 0 && <section className="sec"><div className="sec-h"><h2>Necesita atención</h2></div><div className="group inset-ico">{al.map((a, i) => <AlertRow key={i} a={a} />)}</div></section>}
     {mt.length > 0 && <section className="sec"><div className="sec-h"><h2>Tus tareas de hoy</h2><L to="tareas">Ver todas</L></div><div className="group">{mt.slice().sort((a, b) => a.done - b.done).slice(0, 6).map(t => <TaskRow key={t.id} t={t} />)}</div><p className="sec-f">{pend ? `Te ${pend === 1 ? "queda" : "quedan"} ${pend}. Toca el círculo cuando termines.` : "Terminaste todo por hoy."}</p></section>}

@@ -104,47 +104,62 @@ export function useAbrirAviso(nav) {
   }, [nav]);
 }
 
-// ---------- Tarjeta en Hoy: instalar, y luego activar avisos ----------
+// ---------- Ventana al entrar: instalar, y luego permitir avisos ----------
+// Se ve como el aviso de permiso del teléfono: una pregunta y dos botones. El teléfono solo deja abrir
+// su instalador o su permiso después de un toque de la persona, por eso primero sale esta ventana.
 const SIETE_DIAS = 7 * 864e5;
-export function TarjetaApp() {
+let vistaEnSesion = false;
+export function VentanaApp() {
   const { S, me, act, toast } = useMC();
   const [, setTic] = useState(0);
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [pasos, setPasos] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [cerrada, setCerrada] = useState(vistaEnSesion);
   useEffect(() => { const f = () => setTic(t => t + 1); oyentes.add(f); return () => oyentes.delete(f); }, []);
-  if (!me?.id || S.avisosOff == null) return null;
+  if (cerrada || !me?.id || S.avisosOff == null) return null;
   const app = esApp(), mov = esMovil(), plat = plataforma();
   const yaLaTiene = LS("mc-app-instalada") === "1" || (S.dispositivos || []).some(d => d.who === me.id && d.app);
-  const cerrada = Number(LS(`mc-app-cerrada:${me.id}`) || 0);
-  const cerrar = () => { LS(`mc-app-cerrada:${me.id}`, String(Date.now())); setTic(t => t + 1); };
+  const pospuesta = Date.now() - Number(LS(`mc-app-cerrada:${me.id}`) || 0) < SIETE_DIAS;
+  const ahoraNo = () => { LS(`mc-app-cerrada:${me.id}`, String(Date.now())); vistaEnSesion = true; setCerrada(true); };
+  const listo = () => { vistaEnSesion = true; setCerrada(true); };
 
-  // 1) En el navegador del teléfono, a quien aún no la tiene instalada: invitar.
-  if (!app && mov && !yaLaTiene) {
-    if (Date.now() - cerrada < SIETE_DIAS) return null;
-    const instalar = async () => { if (!instalador) return; instalador.prompt(); const r = await instalador.userChoice.catch(() => null); instalador = null; if (r?.outcome === "accepted") { LS("mc-app-instalada", "1"); toast("Listo: abre el panel desde el ícono para activar los avisos"); } setTic(t => t + 1); };
-    return <section className="sec app-card" aria-label="Instalar el panel">
-      <div className="app-h"><span className="app-ico"><Icon n="bell" c="s" w="f" /></span><div><b>Instala el panel en tu teléfono</b><p>Ábrelo como una app y recibe un aviso cuando algo te toque: solicitudes, pagos, tareas, menús.</p></div>
-        <button type="button" className="app-x press" onClick={cerrar} aria-label="Ahora no"><Icon n="close" c="s" /></button></div>
-      {plat === "ios"
-        ? <ol className="app-pasos"><li>Toca <b>Compartir</b> <svg className="app-share" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> abajo en Safari.</li><li>Elige <b>«Agregar a pantalla de inicio»</b>.</li><li>Abre el panel desde el ícono nuevo.</li></ol>
-        : instalador ? <div className="btns"><button type="button" className="btn press" onClick={instalar}><Icon n="plus" w="b" />Instalar</button></div>
-          : <ol className="app-pasos"><li>Toca el menú <b>⋮</b> del navegador.</li><li>Elige <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.</li><li>Abre el panel desde el ícono nuevo.</li></ol>}
-    </section>;
-  }
-  // 2) Abierto desde el ícono y sin avisos: ofrecer activarlos.
-  if (app && soportaAvisos() && permiso() !== "granted") {
-    if (permiso() === "denied") return <p className="sec-f app-nota">Los avisos están bloqueados para el panel en este teléfono. Actívalos en los ajustes del teléfono (Notificaciones › Maracuyá).</p>;
-    if (Date.now() - cerrada < SIETE_DIAS) return null;
-    const activar = async () => { setBusy(true); setErr("");
-      try { await activarAvisos(S); await act(async () => {}, "Avisos activados en este teléfono"); } catch (e) { setErr(e.message); }
-      setBusy(false); };
-    return <section className="sec app-card" aria-label="Activar avisos">
-      <div className="app-h"><span className="app-ico"><Icon n="bell" c="s" w="f" /></span><div><b>Activa los avisos</b><p>Te llega un aviso cuando algo te toque, aunque el panel esté cerrado. En tu perfil eliges cuáles.</p></div>
-        <button type="button" className="app-x press" onClick={cerrar} aria-label="Ahora no"><Icon n="close" c="s" /></button></div>
-      <Err msg={err} />
-      <div className="btns"><button type="button" className="btn press" disabled={busy} onClick={activar}><Icon n="bell" w="f" />{busy ? "Activando…" : "Activar avisos"}</button></div>
-    </section>;
-  }
-  return null;
+  let modo = null;
+  if (!app && mov && !yaLaTiene && !pospuesta) modo = "instalar";
+  else if (app && soportaAvisos() && permiso() === "default" && !pospuesta) modo = "avisos";
+  if (!modo) return null;
+
+  const instalar = async () => {
+    if (instalador) { instalador.prompt(); const r = await instalador.userChoice.catch(() => null); instalador = null;
+      if (r?.outcome === "accepted") { LS("mc-app-instalada", "1"); toast("Listo: abre el panel desde el ícono nuevo"); listo(); } else setTic(t => t + 1); return; }
+    setPasos(true);
+  };
+  const permitir = async () => { setBusy(true); setErr("");
+    try { await activarAvisos(S); await act(async () => {}, "Avisos activados en este teléfono"); listo(); } catch (e) { setErr(e.message); }
+    setBusy(false); };
+
+  return <div className="vapp-fondo" role="presentation">
+    <div className="vapp" role="dialog" aria-modal="true" aria-labelledby="vapp-t">
+      <div className="vapp-ico"><Icon n="bell" c="m" w="f" /></div>
+      {modo === "instalar" ? <>
+        <p id="vapp-t" className="vapp-t">¿Instalar <b>Maracuyá</b> en tu teléfono?</p>
+        <p className="vapp-s">Ábrelo como una app y recibe un aviso cuando algo te toque.</p>
+        {pasos && <ol className="vapp-pasos">{plat === "ios"
+          ? <><li>Toca <b>Compartir</b> <svg className="app-share" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> abajo en Safari.</li><li>Elige <b>«Agregar a pantalla de inicio»</b>.</li><li>Abre el panel desde el ícono nuevo.</li></>
+          : <><li>Toca el menú <b>⋮</b> del navegador.</li><li>Elige <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.</li><li>Abre el panel desde el ícono nuevo.</li></>}</ol>}
+        <div className="vapp-btns">
+          {pasos ? <button type="button" className="press" onClick={listo}>Entendido</button> : <button type="button" className="press" onClick={instalar}>Instalar</button>}
+          <button type="button" className="press" onClick={ahoraNo}>Ahora no</button>
+        </div>
+      </> : <>
+        <p id="vapp-t" className="vapp-t">¿Permitir que <b>Maracuyá</b> te envíe avisos?</p>
+        <p className="vapp-s">Solicitudes, pagos, tareas y menús, aunque el panel esté cerrado. En tu perfil eliges cuáles.</p>
+        {err && <p className="vapp-err" role="alert">{err}</p>}
+        <div className="vapp-btns">
+          <button type="button" className="press" disabled={busy} onClick={permitir}>{busy ? "Activando…" : "Permitir"}</button>
+          <button type="button" className="press" onClick={ahoraNo}>Ahora no</button>
+        </div>
+      </>}
+    </div>
+  </div>;
 }
 
 // ---------- En el perfil: este teléfono y qué avisos llegan ----------
