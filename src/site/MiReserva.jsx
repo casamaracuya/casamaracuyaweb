@@ -5,6 +5,7 @@ import { PATHS } from "./paths.js";
 import { MAPS_URL } from "../lib/contacto.js";
 import { portalEntrar, portalGuardarFicha, portalFirmar, portalElegir } from "../lib/api.js";
 import TuMenu from "./TuMenu.jsx";
+import TuCuenta from "./TuCuenta.jsx";
 import Ficha from "./Ficha.jsx";
 
 // «Mi reserva»: el apartado del cliente (SPEC-portal-huesped.md). Entra con el código
@@ -197,6 +198,7 @@ function Dentro({ t, lang, d, abrirFicha, salir, elegir }) {
             <h2>{t.p2}</h2>
             {!firmada ? <p>{t.p2lock}</p> : (
               <>{d.menu && <TuMenu lang={lang} menu={d.menu} personas={r.personas} elegir={elegir} />}
+              {d.extras && <TuCuenta lang={lang} extras={d.extras} />}
               <div className="mr-grid">
                 <article className="mr-card"><h3>{t.horarios}</h3><ul className="mr-list"><li>{t.hIn}</li><li>{t.hOut}</li><li>{t.hServ}</li></ul></article>
                 <article className="mr-card"><h3>{t.llegar}</h3><p>{t.llegarD}</p><a className="btn btn-ghost" href={MAPS_URL} target="_blank" rel="noopener noreferrer">{t.maps}</a></article>

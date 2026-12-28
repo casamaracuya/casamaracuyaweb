@@ -6,7 +6,8 @@ import { PresupuestoSheet } from "./presupuesto.jsx";
 import { CuentaSheet, CuentaNuevaSheet, PagarCuentaSheet, ProveedoresSheet, ProveedorSheet } from "./cxp.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
-import { LocCard, PayRow, PaySheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
+import { BloqueExtras, ExtraSheet, PrecioExtraSheet, faltaExtras, money as moneyX } from "./extras.jsx";
+import { LocCard, PayRow, PaySheet, CobrarExtrasSheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
 import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, ocupadas, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
 import { findGuest } from "../lib/api.js";
 import { REVIEW_URL } from "../lib/contacto.js";
@@ -347,8 +348,11 @@ export function ResSheet({ id }) {
         <button className="btn plain press" onClick={() => llegar ? llegaron() : (setLlegar(true), setTimeout(() => setLlegar(false), 4000))}><Icon n="door" w="f" />{llegar ? `Todavía debe ${money(debe)}. Toca otra vez si llegaron igual` : "Ya llegaron"}</button>
         {cancelar}</>
         : <><button className="btn press" onClick={llegaron}><Icon n="door" w="f" />Ya llegaron</button>{cancelar}</>; }
-    if (r.state === "casa") actions = <><button className="btn press" onClick={() => step("finalizada", "Cuenta cerrada. Se crearon las tareas de salida")}><Icon n="out" />Cerrar la cuenta y despedir</button>
-      {canMove && <button className="btn plain press" onClick={() => step("confirmada", "Listo: la reserva vuelve a Confirmada")}>Deshacer «Ya llegaron»</button>}</>;
+    if (r.state === "casa") { const fx = canPay ? faltaExtras(S, r.id) : 0;
+      const cerrar = () => step("finalizada", "Cuenta cerrada. Se crearon las tareas de salida");
+      actions = <>{fx > 0 && <button className="btn press" onClick={() => openSheet("cobrarExtras", { id: r.id })}><Icon n="pagos" w="f" />Cobrar los extras · {moneyX(fx)}</button>}
+      <button className={`btn${fx > 0 ? " plain" : ""} press`} onClick={() => fx <= 0 || llegar ? cerrar() : (setLlegar(true), setTimeout(() => setLlegar(false), 4000))}><Icon n="out" />{fx > 0 && llegar ? `Faltan ${moneyX(fx)} de extras. Toca otra vez para cerrar igual` : "Cerrar la cuenta y despedir"}</button>
+      {canMove && <button className="btn plain press" onClick={() => step("confirmada", "Listo: la reserva vuelve a Confirmada")}>Deshacer «Ya llegaron»</button>}</>; }
     if (canMove && r.state === "finalizada") actions = <a className="btn plain press" href={`${wa}?text=${encodeURIComponent(despedida(r, first))}`} target="_blank" rel="noreferrer"><Icon n="heart" w="f" />Enviar las gracias por WhatsApp</a>;
   }
   return <>
@@ -389,6 +393,7 @@ export function ResSheet({ id }) {
       {(S.approvals || []).filter(a => a.res === r.id && a.state !== "aprobada").map(a => <button key={a.id} className="row press" onClick={() => openSheet("aprob", { id: a.id })}><span className="ico" style={{ background: a.state === "pendiente" ? "var(--s-pre-bg)" : "var(--fill2)" }}><Icon n={a.state === "pendiente" ? "clock" : "alert"} c="s" w="f" /></span><span className="grow"><span className="t">{a.state === "pendiente" ? "Pago en espera de aprobación" : "Cobro rechazado"}</span><span className="st">{a.detail}</span></span><Icon n="chev" c="s chev" /></button>)}
       {!["rechazada","vencida","cancelada"].includes(r.state) && <button className="row press" onClick={() => openSheet("pay", { id: r.id })}><span className="ico"><Icon n="plus" c="s" /></span><span className="grow"><span className="t" style={{ color: "var(--accent-ink)" }}>{ps.length ? "Registrar otro pago" : "Registrar un pago"}</span>{r.total > 0 && falta > 0 && <span className="st">Faltan {money(falta)} para el 100 %</span>}</span></button>}
     </div></section>; })()}
+    <BloqueExtras r={r} />
     {["direccion","admin"].includes(role) && ["casa","finalizada"].includes(r.state) && <BloqueRenta r={r} />}
     <section className="sec"><div className="sec-h">Huésped</div><div className="group">
       <button className="row press" onClick={() => openSheet("guest", { id: r.g })}><span className="grow"><span className="t">Ver la ficha completa</span><span className="st">{[(g.allergies || []).length ? `Alergias: ${g.allergies.join(", ")}` : "Sin alergias anotadas", g.visits > 1 ? `${g.visits} visitas` : ""].filter(Boolean).join(" · ")}</span></span><Icon n="chev" c="s chev" /></button>
@@ -820,7 +825,7 @@ function RoomSheet({ id }) {
 export const SHEETS = {
   budget: ["Presupuesto", BudgetSheet],
   room: [(p, S) => S.rooms.find(x => x.id === p.id)?.name || "Espacio", RoomSheet],
-  res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
+  res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], cobrarExtras: ["Cobrar extras", CobrarExtrasSheet], extra: ["Anotar extra", ExtraSheet], precioExtra: [p => p.id ? "Extra" : "Nuevo extra", PrecioExtraSheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
   newTask: ["Nueva tarea", NewTaskSheet], block: ["Bloquear fechas", BlockSheet], task: ["Tarea", TaskSheet], newGuest: ["Nuevo huésped", NewGuestSheet],
   role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet],
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],

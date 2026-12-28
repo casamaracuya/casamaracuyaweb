@@ -156,6 +156,12 @@ const real = {
     const [pv, cx] = await Promise.all([supabase.from("proveedores").select("*").order("nombre"), supabase.from("cuentas_pagar").select("*").order("vence")]);
     S.provs = pv.error ? null : pv.data.map(p => ({ id: p.id, name: p.nombre, rif: p.rif || "", phone: p.telefono || "", email: p.email || "", cat: p.categoria || "", notes: p.notas || "", active: p.activo }));
     S.cxp = cx.error ? null : cx.data.map(c => ({ id: c.id, prov: c.proveedor_id, num: c.numero || "", date: c.fecha, due: c.vence, cur: c.moneda, amount: +c.monto, cat: c.categoria, concept: c.concepto || "", photo: c.foto_path, state: c.estado, why: c.motivo || "", at: ms(c.creada) }));
+    // 0051: la cuenta de extras de cada estadía y su lista de precios. null = aún sin la migración.
+    const xp = await supabase.from("extras_precios").select("*").order("nombre");
+    S.extrasPrecios = xp.error ? null : xp.data.map(x => ({ id: x.id, name: x.nombre, kind: x.tipo, price: +x.precio_usd, active: x.activo }));
+    const xe = await supabase.from("extras").select("*").order("creado");
+    S.extras = xe.error ? [] : xe.data.map(x => ({ id: x.id, res: x.reserva_id, priceId: x.precio_id, name: x.nombre, kind: x.tipo, qty: +x.cantidad, price: +x.precio_usd,
+      note: x.nota || "", void: x.anulado, why: x.motivo || "", by: x.creado_por, at: ms(x.creado), date: String(x.creado).slice(0, 10) }));
     // 0047: el colchón mínimo del flujo de caja (solo lo leen Dirección y Administración). undefined = aún sin la migración.
     const af = await supabase.from("ajustes_finanzas").select("colchon_usd").limit(1);
     S.colchon = af.error ? undefined : (af.data?.[0]?.colchon_usd != null ? +af.data[0].colchon_usd : null);
@@ -211,7 +217,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","ajustes_finanzas","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","ajustes_finanzas","extras","extras_precios","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -285,6 +291,10 @@ const real = {
   async anularCuenta(_S, id, motivo) { ok(await supabase.rpc("anular_cuenta", { p_id: id, p_motivo: motivo })); },
   async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
   async marcarEstadia(_S, mov, reserva) { ok(await supabase.rpc("marcar_gasto_estadia", { p_mov: mov, p_reserva: reserva || null })); },
+  async guardarPrecioExtra(_S, p) { return ok(await supabase.rpc("guardar_precio_extra", { p })); },
+  async anotarExtra(_S, p) { return ok(await supabase.rpc("anotar_extra", { p })); },
+  async anularExtra(_S, id, motivo) { ok(await supabase.rpc("anular_extra", { p_id: id, p_motivo: motivo || "" })); },
+  async cobrarExtras(_S, id, p) { return ok(await supabase.rpc("cobrar_extras", { p_reserva: id, p })); },
   async guardarColchon(_S, monto) { ok(await supabase.rpc("guardar_colchon", { p_monto: monto })); },
   async quitarPresupuesto(_S, cat, mes) { ok(await supabase.rpc("quitar_presupuesto", { p_categoria: cat, p_mes: mes })); },
   async servirPlato(_S, p) { return ok(await supabase.rpc("servir_plato", { p })); },

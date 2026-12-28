@@ -1006,3 +1006,6 @@ button.row:active,a.row:active{background:var(--fill)}
 .iv-q button:active{transform:scale(.94)}
 /* Cinco pestañas (Cocina): que quepan en el celular */
 .seg:has(> button:nth-child(5)) button{padding:0 4px;min-width:0;font-size:13px}
+/* Cuenta de extras (0051) */
+.xt-q{min-width:32px;padding:0 6px;color:var(--ink3)}
+.xt-tot .t{font-weight:700}
