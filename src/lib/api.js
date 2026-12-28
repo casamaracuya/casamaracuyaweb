@@ -162,6 +162,11 @@ const real = {
     const xe = await supabase.from("extras").select("*").order("creado");
     S.extras = xe.error ? [] : xe.data.map(x => ({ id: x.id, res: x.reserva_id, priceId: x.precio_id, name: x.nombre, kind: x.tipo, qty: +x.cantidad, price: +x.precio_usd,
       note: x.nota || "", void: x.anulado, why: x.motivo || "", by: x.creado_por, at: ms(x.creado), date: String(x.creado).slice(0, 10) }));
+    // 0052: avisos al teléfono. Preferencias propias; dispositivos propios (Dirección y Administración ven todos).
+    const avp = await supabase.from("avisos_preferencias").select("tipo, activo");
+    S.avisosOff = avp.error ? null : avp.data.filter(x => !x.activo).map(x => x.tipo);
+    const avd = await supabase.from("avisos_dispositivos").select("*");
+    S.dispositivos = avd.error ? [] : avd.data.map(x => ({ id: x.id, who: x.perfil_id, equipo: x.equipo, plat: x.plataforma, movil: x.movil, app: x.instalada, avisos: x.avisos, visto: ms(x.visto) }));
     // 0047: el colchón mínimo del flujo de caja (solo lo leen Dirección y Administración). undefined = aún sin la migración.
     const af = await supabase.from("ajustes_finanzas").select("colchon_usd").limit(1);
     S.colchon = af.error ? undefined : (af.data?.[0]?.colchon_usd != null ? +af.data[0].colchon_usd : null);
@@ -217,7 +222,7 @@ const real = {
   subscribe(onChange) {
     let t; const ping = () => { clearTimeout(t); t = setTimeout(onChange, 400); };
     const ch = supabase.channel("cambios");
-    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","ajustes_finanzas","extras","extras_precios","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
+    ["reservas","tareas","habitaciones","exteriores","bloqueos","pagos","compras","menus","recetas","menu_plan","menu_reglas","presupuestos","ajustes_finanzas","extras","extras_precios","avisos_dispositivos","avisos_preferencias","proveedores","cuentas_pagar","huespedes","acompanantes","auditorias","cotizaciones","aprobaciones","conversaciones"].forEach(table =>
       ch.on("postgres_changes", { event: "*", schema: "public", table }, ping));
     ch.subscribe();
     return () => supabase.removeChannel(ch);
@@ -291,6 +296,13 @@ const real = {
   async anularCuenta(_S, id, motivo) { ok(await supabase.rpc("anular_cuenta", { p_id: id, p_motivo: motivo })); },
   async guardarPresupuesto(_S, cat, monto, mes) { ok(await supabase.rpc("guardar_presupuesto", { p_categoria: cat, p_monto: monto, p_mes: mes })); },
   async marcarEstadia(_S, mov, reserva) { ok(await supabase.rpc("marcar_gasto_estadia", { p_mov: mov, p_reserva: reserva || null })); },
+  async marcarDispositivo(_S, p) { ok(await supabase.rpc("marcar_dispositivo", { p })); },
+  async guardarSuscripcion(_S, p) { ok(await supabase.rpc("guardar_suscripcion", { p })); },
+  async borrarSuscripcion(_S, endpoint) { ok(await supabase.rpc("borrar_suscripcion", { p_endpoint: endpoint })); },
+  async guardarPreferenciaAviso(_S, tipo, activo) { ok(await supabase.rpc("guardar_preferencia_aviso", { p_tipo: tipo, p_activo: activo })); },
+  async configurarAvisos() { const u = import.meta.env.VITE_SUPABASE_URL; if (u) await supabase.rpc("avisos_configurar_desde_panel", { p_url: `${u.replace(/\/+$/, "")}/functions/v1/enviar-avisos` }); },
+  async avisoPrueba() { ok(await supabase.rpc("aviso_prueba")); },
+  async llaveAvisos() { return ok(await supabase.rpc("avisos_llave_publica")); },
   async guardarPrecioExtra(_S, p) { return ok(await supabase.rpc("guardar_precio_extra", { p })); },
   async anotarExtra(_S, p) { return ok(await supabase.rpc("anotar_extra", { p })); },
   async anularExtra(_S, id, motivo) { ok(await supabase.rpc("anular_extra", { p_id: id, p_motivo: motivo || "" })); },

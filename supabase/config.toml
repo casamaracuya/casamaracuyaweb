@@ -1,0 +1,6 @@
+# Casa Maracuyá · configuración que lee «supabase functions deploy» (flujo «Supabase: aplicar cambios»).
+project_id = "casamaracuyaweb"
+
+# enviar-avisos (0052) la llama la base cada minuto con su propia clave interna, no con sesión de usuario.
+[functions.enviar-avisos]
+verify_jwt = false

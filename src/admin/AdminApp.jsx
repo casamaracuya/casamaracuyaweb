@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./admin.css";
 import { api } from "../lib/api.js";
+import { useDispositivo, useAbrirAviso } from "./avisos.jsx";
 import { supabase, LINK_TYPE } from "../lib/supabase.js";
 import { Login, SetPassword, NoRole, NotConfigured, Splash } from "./Access.jsx";
 import { Tour, tourSeen } from "./Tour.jsx";
@@ -110,6 +111,12 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
       if (igual(top, { type, props })) pila.current = pila.current.slice(0, -1); else if (!igual(sheet, { type, props })) pila.current = [...pila.current, { type: sheet.type, props: sheet.props }]; }
     setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
   const volver = () => { const top = pila.current[pila.current.length - 1]; if (!top) return; pila.current = pila.current.slice(0, -1); setSheet({ ...top, k: Date.now() }); };
+  // 0052: anotar este teléfono, abrir lo que avisa un aviso tocado (?res=…) y los avisos con el panel abierto.
+  useDispositivo(S, me);
+  useAbrirAviso(nav);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); const id = q.get("res");
+    if (id && S.reservas.some(r => r.id === id)) { openSheet("res", { id }); q.delete("res"); window.history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : "")); }
+  }, [params.view, S.reservas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeSheet = () => { setSheetOpen(false); pila.current = []; setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
 
   // Ejecuta una acción de datos, recarga y avisa. Devuelve el mensaje de error (o nada).

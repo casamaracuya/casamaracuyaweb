@@ -36,3 +36,9 @@
 /en/my-booking
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
+
+/sw-avisos.js
+  Cache-Control: no-cache
+
+/admin.webmanifest
+  Cache-Control: no-cache
