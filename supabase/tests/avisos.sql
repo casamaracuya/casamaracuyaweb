@@ -175,6 +175,8 @@ select pg_temp.probar('El cuarto en un minuto se frena', 'direccion', $q$select 
 delete from avisos_cola;
 update reservas set estado = 'casa' where id = :R;
 delete from avisos_cola;
+-- Las tareas reales pendientes no cuentan en esta prueba (todo se deshace al final).
+update tareas set hecha = true where not hecha;
 insert into tareas (area, titulo, para) values ('cocina', 'Preparar la bienvenida', date '2099-10-01');
 select avisos_resumen_dia(date '2099-10-01');
 select pg_temp.chk('Resumen a quien tiene algo ese día', (select count(*) from avisos_cola where tipo = 'resumen'
