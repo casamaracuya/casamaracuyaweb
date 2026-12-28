@@ -6,6 +6,7 @@ import { PresupuestoSheet } from "./presupuesto.jsx";
 import { CuentaSheet, CuentaNuevaSheet, PagarCuentaSheet, ProveedoresSheet, ProveedorSheet } from "./cxp.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
+import { AvisosPerfil } from "./avisos.jsx";
 import { BloqueExtras, ExtraSheet, PrecioExtraSheet, faltaExtras, money as moneyX } from "./extras.jsx";
 import { LocCard, PayRow, PaySheet, CobrarExtrasSheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
 import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, ocupadas, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
@@ -793,6 +794,7 @@ export function ProfileSheet() {
     {roles.length > 1 && <><p className="sec-f" style={{ padding: "14px 4px 0" }}>Tienes más de un rol. Elige con cuál quieres trabajar ahora.</p>
       <section className="sec"><div className="group inset-av">{roles.map(k => { const r = ROLES[k]; return (
         <button key={k} className="row press" onClick={() => { setRole(k); closeSheet(); }}><span className="avatar m" style={{ background: `var(--r-${k})`, color: `var(--r-${k}-ink)` }}><Icon n={r.icon} c="s" w="d" /></span><span className="grow"><span className="t">{r.name}</span><span className="st">{r.sub}</span></span>{k === role && <span style={{ color: "var(--accent-ink)" }}><Icon n="check" w="b" /></span>}</button>); })}</div></section></>}
+    {me && <AvisosPerfil />}
     <section className="sec"><div className="group">
       <button className="row press" onClick={openTour}><span className="grow"><span className="t">Cómo funciona el panel</span><span className="st">El recorrido de bienvenida, paso a paso</span></span><Icon n="chev" c="s chev" /></button>
       <a className="row press" href="/" ><span className="grow"><span className="t">Ver la página web</span></span><Icon n="chev" c="s chev" /></a>

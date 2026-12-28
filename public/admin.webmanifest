@@ -1,0 +1,15 @@
+{
+  "name": "Casa Maracuyá · Panel",
+  "short_name": "Maracuyá",
+  "id": "/admin",
+  "start_url": "/admin?app=1",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#E8DCCD",
+  "background_color": "#F9FFF4",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

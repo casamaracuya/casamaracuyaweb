@@ -88,7 +88,14 @@ const shell = tpl.replace("</head>", `  <meta name="robots" content="noindex">\n
 fs.writeFileSync(path.join(DIST, "404.html"), shell);
 // El panel: /admin y cada sección (/admin/reservas…) responden 200 con la app vacía.
 const VIEWS = fs.readFileSync("src/admin/util.js", "utf8").match(/export const VIEWS = \{([^}]*)\}/)[1].match(/\b[a-z]+(?=:)/g);
-fs.writeFileSync(path.join(DIST, "admin.html"), shell);
+// El panel se instala como app (0052): su propio manifest (abre en /admin, sin barra del navegador).
+const panel = shell.replace(`<link rel="manifest" href="/site.webmanifest">`, `<link rel="manifest" href="/admin.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Maracuyá">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">`);
+if (panel === shell) throw new Error("prerender: no encontré el manifest para el panel");
+fs.writeFileSync(path.join(DIST, "admin.html"), panel);
 // El comprobante (/comprobante?c=…): app vacía con código 200, para que el enlace del correo y de WhatsApp abra bien.
 fs.writeFileSync(path.join(DIST, "comprobante.html"), shell);
 // La cotización completa (/cotizacion?c=…), a la que lleva el QR del PDF: igual, app vacía con código 200.
@@ -98,5 +105,5 @@ fs.writeFileSync(path.join(DIST, "mi-reserva.html"), shell);
 fs.mkdirSync(path.join(DIST, "en"), { recursive: true });
 fs.writeFileSync(path.join(DIST, "en", "my-booking.html"), shell);
 fs.mkdirSync(path.join(DIST, "admin"), { recursive: true });
-VIEWS.forEach(v => fs.writeFileSync(path.join(DIST, "admin", `${v}.html`), shell));
+VIEWS.forEach(v => fs.writeFileSync(path.join(DIST, "admin", `${v}.html`), panel));
 console.log(`✓ 404.html y el panel: admin.html + ${VIEWS.length} secciones (app vacía)`);

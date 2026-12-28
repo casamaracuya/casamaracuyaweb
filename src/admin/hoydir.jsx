@@ -1,4 +1,5 @@
 // «Hoy» de Dirección (spec docs/specs/gastos.md): un resumen del negocio, sin solicitudes ni seguimientos.
+import { TarjetaApp } from "./avisos.jsx";
 import { useState } from "react";
 import { madres, presupuestoDe, gastadoPorMadre, estadoDe } from "./presupuesto.jsx";
 import { Link } from "react-router-dom";
@@ -71,6 +72,7 @@ export default function HoyDireccion({ al, AlertRow }) {
     <Head eyebrow={<>{DIAL[d.getDay()]} {d.getDate()} de {MESL[d.getMonth()]}</>} title={<>{hi},<br /><em>{nombre}</em></>}>
       <div className="stats compact">{stat(<>{m.occ}<small>%</small></>, `ocupación de ${MESL[mo]}`, "calendario")}{stat(money(reservado), "reservado próximos 30 días", "calendario")}{stat(money(porCobrar), "por cobrar", "pagos")}</div>
     </Head>
+    <TarjetaApp />
 
     <section className="sec"><div className="card dh-mes">
       <div className="dh-mes-nav">

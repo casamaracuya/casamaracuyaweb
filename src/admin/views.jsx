@@ -13,6 +13,7 @@ import { Flujo, avisoFlujo } from "./flujo.jsx";
 import { Rentabilidad } from "./rentabilidad.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
+import { TarjetaApp, estadoApp } from "./avisos.jsx";
 import { PreciosExtras, enCasa as enCasaHoy, faltaExtras, PUEDEN_ANOTAR, VEN_CUENTA, money as moneyX } from "./extras.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, menuDe, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
   parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
@@ -152,6 +153,7 @@ export function Hoy() {
   if (dir) return <HoyDireccion al={al} AlertRow={AlertRow} />;
   return <>
     <Head eyebrow={<>{DIAL[d.getDay()]} {d.getDate()} de {MESL[d.getMonth()]}</>} title={<>{hi},<br /><em>{R.name.toLowerCase()}</em></>}><div className="stats">{stats}</div></Head>
+    <TarjetaApp />
     {feature}
     {al.length > 0 && <section className="sec"><div className="sec-h"><h2>Necesita atención</h2></div><div className="group inset-ico">{al.map((a, i) => <AlertRow key={i} a={a} />)}</div></section>}
     {mt.length > 0 && <section className="sec"><div className="sec-h"><h2>Tus tareas de hoy</h2><L to="tareas">Ver todas</L></div><div className="group">{mt.slice().sort((a, b) => a.done - b.done).slice(0, 6).map(t => <TaskRow key={t.id} t={t} />)}</div><p className="sec-f">{pend ? `Te ${pend === 1 ? "queda" : "quedan"} ${pend}. Toca el círculo cuando termines.` : "Terminaste todo por hoy."}</p></section>}
@@ -669,13 +671,14 @@ function TableroSolicitudes({ y }) {
 
 /* ---------- EQUIPO ---------- */
 export function Equipo() {
-  const { S, openSheet } = useMC();
+  const { S, role, openSheet } = useMC();
   return <>
     <Head title="Equipo" lead="Un rol por puesto del organigrama. Cada persona entra con su propio usuario y ve solo lo que le toca. Una persona puede tener dos roles." />
     <section className="sec"><div className="sec-h">Roles</div><div className="group inset-av">{Object.entries(ROLES).filter(([k, r]) => !r.legacy || S.team.some(p => (p.roles || []).includes(k))).map(([k, r]) => { const people = S.team.filter(p => (p.roles || []).includes(k)); return (
       <button key={k} className="row press" onClick={() => openSheet("role", { id: k })}><span className="avatar m" style={{ background: `var(--r-${k})`, color: `var(--r-${k}-ink)` }}><Icon n={r.icon} c="s" w="d" /></span><span className="grow"><span className="t">{r.name}</span><span className="st">{people.length ? people.map(p => p.name).join(", ") : "Sin personas todavía"}</span></span><Icon n="chev" c="s chev" /></button>); })}</div></section>
     <section className="sec"><div className="sec-h">Personas</div><div className="group inset-av">{S.team.length ? S.team.map(p =>
-      <button key={p.id} className="row press" onClick={() => openSheet("person", { id: p.id })}><span className="avatar m" style={{ background: "var(--accent-bg)", color: "var(--accent-ink)" }}>{initials(p.name)}</span><span className="grow"><span className="t">{p.name}</span><span className="st">{(p.roles || []).length ? p.roles.map(x => ROLES[x]?.name).join(" y ") : "Sin rol: no puede entrar todavía"}</span></span><Icon n="chev" c="s chev" /></button>) : <Empty icon="huespedes">Todavía no hay personas.</Empty>}</div>
+      <button key={p.id} className="row press" onClick={() => openSheet("person", { id: p.id })}><span className="avatar m" style={{ background: "var(--accent-bg)", color: "var(--accent-ink)" }}>{initials(p.name)}</span><span className="grow"><span className="t">{p.name}</span><span className="st">{(p.roles || []).length ? p.roles.map(x => ROLES[x]?.name).join(" y ") : "Sin rol: no puede entrar todavía"}</span></span>{S.dispositivos && (p.roles || []).length > 0 && (() => { const e = estadoApp(S, p.id); return <span className={`tag ${e.c}`}>{e.t}</span>; })()}<Icon n="chev" c="s chev" /></button>) : <Empty icon="huespedes">Todavía no hay personas.</Empty>}</div>
+      {(S.dispositivos || []).length > 0 && ["direccion","admin"].includes(role) && <p className="sec-f">«Con avisos»: tiene el panel en su teléfono y le llegan los avisos. A quien diga «Sin la app», pídele que abra el panel en su teléfono y siga los pasos de Hoy.</p>}
       <p className="sec-f">Para sumar a alguien: Supabase › Authentication › Users › Invite user. Aparece aquí y le asignas el rol.</p></section>
   </>;
 }
