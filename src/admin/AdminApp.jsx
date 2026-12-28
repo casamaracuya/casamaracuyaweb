@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./admin.css";
 import { api } from "../lib/api.js";
-import { useDispositivo, useAbrirAviso } from "./avisos.jsx";
+import { useDispositivo, useAbrirAviso, VentanaApp } from "./avisos.jsx";
 import { supabase, LINK_TYPE } from "../lib/supabase.js";
 import { Login, SetPassword, NoRole, NotConfigured, Splash } from "./Access.jsx";
 import { Tour, tourSeen } from "./Tour.jsx";
@@ -173,6 +173,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
         {canPay && <button className="fab press" onClick={() => openSheet("paid")}><Icon n="plus" c="s" w="b" />Nueva reserva</button>}
       </div>
       {tour && <Tour uid={me?.id || "anon"} role={role} name={me?.name} onClose={() => setTour(false)} />}
+      {!tour && <VentanaApp />}
       <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={closeSheet} />
       <section className={`sheet ${sheetOpen ? "open" : ""} ${sheet?.type === "budget" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div className="grabber" aria-hidden="true" />
