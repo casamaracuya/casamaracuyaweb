@@ -13,6 +13,7 @@ import { Flujo, avisoFlujo } from "./flujo.jsx";
 import { Rentabilidad } from "./rentabilidad.jsx";
 import { contarSolicitudesViejas } from "../lib/api.js";
 import { useMC, Icon, Pill, Empty, Head, ResRow, TaskRow, Seg, Chips, Switch, myTasks, usePages, Pager } from "./ui.jsx";
+import { PreciosExtras, enCasa as enCasaHoy, faltaExtras, PUEDEN_ANOTAR, VEN_CUENTA, money as moneyX } from "./extras.jsx";
 import { T0, TODAY, MES, MESL, DIAL, ROLES, VIEWS, menuDe, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, can, FLOW, STATE, HOLDS, OCUPA, SOLICITUD, ARCHIVO, pasada, portalPendiente, cupo, RESPONDER_H, SEGUIR_D, horasDesde, ultimaActividad, pideSeguimiento, PLAN, ROOM_ST, ROOM_LB, SEASONS, SEASON_DESC, RATE_KIND, HIGH, highRanges, BASE_GUESTS, MIN_ALTA, SOLD, season, nightsList, nextBirthday, birthdaysIn, fdate,
   parse, isoOf, addDays, diff, frange, rel, money, ago, left, nights, monthStats, initials, quienCuando } from "./util.js";
 
@@ -120,6 +121,10 @@ export function Hoy() {
     if (mia && (S.inv || []).some(i => i.area === mia) && tocaContar(S, mia)) al.push({ i: "check", c: "var(--arena)", k: "var(--alga)", t: "Toca contar el inventario del mes", s: `${AREAS_INV[mia]}: cuenta lo que hay de verdad, el panel ajusta las diferencias`, to: rutaInv(mia) });
     if (see(["direccion","admin"])) S.conteos.filter(c => c.dif > 0 && c.at >= Date.now() - 7 * 864e5).slice(0, 4).forEach(c => al.push({ i: "cart", c: c.usd < 0 ? "var(--danger-bg)" : "var(--s-pre-bg)", k: c.usd < 0 ? "var(--danger)" : "var(--s-pre-ink)",
       t: `Conteo de ${AREAS_INV[c.area]}: ${c.dif} ${c.dif === 1 ? "diferencia" : "diferencias"}`, s: `${c.usd < 0 ? "Faltó" : "Sobró"} el equivalente a ${money(Math.abs(c.usd))} · ${c.n} contados`, on: () => openSheet("conteoVer", { id: c.id }) })); }
+  // 0051: la cuenta de extras. Quien atiende anota lo que piden; el día de salida, Recepción cobra lo que falta.
+  if (S.extrasPrecios && see(PUEDEN_ANOTAR.filter(x => !["direccion","admin"].includes(x)))) enCasaHoy(S).forEach(r => al.push({ i: "plus", c: "var(--s-casa-bg)", k: "var(--s-casa-ink)", t: `Anotar un extra a ${G(r.g).name}`, s: "Lo que pidan fuera del plan, lavandería extra o un daño", on: () => openSheet("extra", { id: r.id }) }));
+  if (S.extrasPrecios && see(VEN_CUENTA)) act.filter(r => (r.state === "casa" && r.out <= TODAY) || (r.state === "finalizada" && r.out >= addDays(TODAY, -7))).forEach(r => { const f = faltaExtras(S, r.id);
+    if (f > 0) al.push({ i: "pagos", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Cobrar extras de ${G(r.g).name}: ${moneyX(f)}`, s: r.state === "casa" ? (r.out === TODAY ? "Sale hoy: cóbralos antes de cerrar la cuenta" : "Ya salió: cóbralos antes de cerrar la cuenta") : `Salió ${rel(r.out)}`, on: () => openSheet("cobrarExtras", { id: r.id }) }); });
   // Nómina y gastos fijos (0040): lo que toca pagar, a Dirección y Administración; cada gasto fijo, también a su responsable.
   if (see(["direccion","admin"])) { const { pend } = porPagar(S);
     if (pend.length) al.push({ i: "money", c: "var(--s-pre-bg)", k: "var(--s-pre-ink)", t: `Toca pagar la nómina: ${pend.length} ${pend.length === 1 ? "pago" : "pagos"} · ${money(pend.reduce((x, y) => x + sueldoPeriodo(y.p), 0))}`, s: [...new Set(pend.map(x => x.p.name))].join(", "), to: "nomina" }); }
@@ -469,6 +474,7 @@ export function Tarifas() {
       <div key={p.id} className="row"><span className="grow"><span className="t" style={{ whiteSpace: "normal", fontWeight: 600 }}>{p.name}</span></span><Switch id={`promo-${p.id}`} checked={p.on} label={p.name} onChange={v => act(a => a.setPromo(p.id, v), v ? "Promoción activa en la web" : "Promoción pausada")} /></div>) : <Empty icon="tarifas">Todavía no hay promociones.</Empty>}
       <form className="row" onSubmit={e => { e.preventDefault(); if (promo.trim()) { act(a => a.addPromo(promo.trim()), "Promoción creada. Actívala cuando quieras"); setPromo(""); } }}><span className="ico"><Icon n="plus" c="s" /></span><label htmlFor="promoIn" className="sr">Nueva promoción</label><input id="promoIn" className="field-in" style={{ textAlign: "left", color: "var(--ink)" }} placeholder="Nueva promoción. Ej.: entre semana, 10% menos" value={promo} onChange={e => setPromo(e.target.value)} autoComplete="off" /></form></div>
       <p className="sec-f">En Reportes verás qué noches y temporadas se llenan menos.</p></section>
+    <PreciosExtras />
   </>;
 }
 

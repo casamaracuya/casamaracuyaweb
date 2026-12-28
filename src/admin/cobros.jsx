@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, ocupadas, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
 import { findGuest, leerFotoComprobante } from "../lib/api.js";
+import { debeExtras, pagadoExtras, money as moneyX } from "./extras.jsx";
 import RangoFechas from "../lib/RangoFechas.jsx";
 import Telefono from "../lib/Telefono.jsx";
 
@@ -346,6 +347,33 @@ export function PaySheet({ id }) {
     {P.summary}{P.fields}
     <Err msg={err} />
     <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
+  </form>;
+}
+
+/* ---------- 0051: cobrar la cuenta de extras (aparte del alojamiento) ---------- */
+export function CobrarExtrasSheet({ id }) {
+  const { S, act, openSheet, toast } = useMC();
+  const r = S.reservas.find(x => x.id === id); const g = S.guests[r.g] || {};
+  const debe = debeExtras(S, r.id), antes = pagadoExtras(S, r.id);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const P = usePay(debe, antes, false, null);
+  const submit = async e => {
+    e.preventDefault(); setErr("");
+    const bad = P.check(); if (bad) return setErr(bad);
+    setBusy(true); let queda = null;
+    const er = await act(async a => { const paths = []; for (const f of P.files) paths.push(await a.subirComprobante(r.id, f));
+      for (const pg of P.payloads(paths)) queda = await a.cobrarExtras(r.id, pg); }, null);
+    setBusy(false);
+    if (er) return setErr(er);
+    toast(queda > 0 ? `Extras cobrados. Faltan ${moneyX(queda)}` : "Extras cobrados completos");
+    openSheet("res", { id: r.id });
+  };
+  return <form className="form" onSubmit={submit}>
+    <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">Cuenta de extras · {moneyX(debe)}{antes > 0 ? ` · pagado ${moneyX(antes)}` : ""} · faltan {moneyX(Math.max(0, debe - antes))}</div></div></div>
+    <p className="sec-f">Se cobra aparte del alojamiento: el total y el saldo de la reserva no cambian.</p>
+    {P.fields}
+    <Err msg={err} />
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el cobro"}</button></div>
   </form>;
 }
 
