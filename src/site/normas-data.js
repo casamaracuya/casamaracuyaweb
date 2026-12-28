@@ -50,23 +50,28 @@ export const NORMAS = {
           "Amamos a las mascotas y son muy bienvenidas. Deben permanecer bajo la supervisión y cuidado continuo de sus dueños.",
           "Aunque somos un espacio pet friendly, <b>no está permitido que las mascotas duerman en las camas</b> ni se suban a ellas.",
           "Cualquier daño a la propiedad, vegetación o mobiliario causado por la mascota será responsabilidad de su dueño y cargado a la cuenta del grupo."]],
-        ["Cuidado de lencería, equipamiento y cargos por daños", [
+        ["Cuidado de lencería, batas, equipamiento y cargos por daños", [
           "La lencería de cama, las toallas (de baño y piscina), los dispositivos electrónicos y el mobiliario en general deben ser devueltos en perfecto estado.",
-          "Cualquier daño, mancha irreparable o extravío de objetos decorativos, equipos o lencería será cargado a la cuenta del huésped por un valor acorde al precio de reemplazo o reparación en el mercado."]],
+          "<b>Batas de baño:</b> son para usar solo dentro de las habitaciones y los baños; no se llevan al patio ni a la piscina. Su uso fuera de esas áreas, o pedir lavandería fuera del ciclo regular de la casa, genera un cargo extra por lavandería.",
+          "Cualquier daño, mancha irreparable o extravío de objetos decorativos, equipos, batas o lencería será cargado a la cuenta del huésped por un valor acorde al precio de reemplazo o reparación en el mercado."]],
         ["Uso de vasos térmicos (Yeti)", [
           "Los vasos térmicos estilo Yeti dispuestos para tu confort son propiedad de la casa y deben ser devueltos al finalizar la estancia. En caso de pérdida o no devolución, se aplicará un cargo de <b>$100 USD por cada vaso</b>."]]
       ] },
       { id: "convivencia", n: "III", h: "Convivencia, experiencia y servicios boutique", rules: [
-        ["Horarios de atención del personal", [
-          "Nuestro equipo de servicio estará complacido de atenderte y asistirte en un horario de 7:30 AM a 9:30 PM."]],
-        ["Planificación gastronómica", [
-          "Para coordinar la compra de insumos frescos y ofrecerte el mejor servicio de cocina, todas las comidas deben planificarse con el equipo el día anterior."]],
+        ["Horarios, alcance y dinámica del personal", [
+          "Nuestro equipo de servicio estará complacido de atenderte y asistirte en un horario de 7:30 AM a 9:30 PM.",
+          "<b>Servicio dentro de la casa:</b> por políticas de la casa y seguridad laboral, nuestro equipo trabaja únicamente dentro de Casa Maracuyá. No es posible pedirle que salga de la propiedad ni que acompañe al grupo a paseos o actividades fuera de ella.",
+          "<b>Limpieza por rondas:</b> la limpieza de las áreas comunes y el secado de la zona de la piscina se hacen en rondas programadas y al terminar cada actividad, no cada vez que el piso se moja."]],
+        ["Planificación gastronómica y consumos extra", [
+          "Para coordinar la compra de insumos frescos y ofrecerte el mejor servicio de cocina, todas las comidas deben planificarse con el equipo el día anterior.",
+          "<b>Consumos extra:</b> la Experiencia Plena incluye el desayuno, el almuerzo (o la cava con snacks), la cena con su postre y las bebidas de cada comida. Cualquier comida, snack o bebida adicional se considera un extra y se suma a tu cuenta al final de la estadía."]],
         ["Política libre de humo", [
           "Por la conservación de la casa y el confort de todos, está prohibido fumar dentro de las habitaciones y áreas cerradas. Se permite fumar únicamente en las áreas abiertas al aire libre, haciendo uso de los ceniceros."]],
         ["Niveles de ruido y horarios de descanso", [
           "Agradecemos moderar el volumen de la música a partir de las 11:00 PM para garantizar un ambiente de paz y respetar la tranquilidad del entorno."]],
         ["Uso responsable de agua y energía", [
-          "Adícora es un paraíso natural con recursos valiosos. Te pedimos hacer un uso consciente del agua dulce y mantener cerradas las puertas y ventanas mientras el aire acondicionado esté encendido."]],
+          "Adícora es un paraíso natural con recursos valiosos. Te pedimos hacer un uso consciente del agua dulce y mantener cerradas las puertas y ventanas mientras el aire acondicionado esté encendido.",
+          "<b>Puertas de las habitaciones:</b> al salir de tu habitación, déjala con la puerta cerrada y apaga el aire acondicionado y las luces."]],
         ["Pertenencias de valor", [
           "Casa Maracuyá no se hace responsable por la pérdida o extravío de dinero u objetos de valor dejados sin custodia en las áreas comunes."]],
         ["Propinas al personal", [
@@ -121,23 +126,28 @@ export const NORMAS = {
           "We love pets and they are very welcome. They must remain under their owners' continuous supervision and care.",
           "Although we are pet friendly, <b>pets are not allowed to sleep on the beds</b> or get on them.",
           "Any damage to the property, plants or furniture caused by a pet is the owner's responsibility and will be charged to the group's account."]],
-        ["Linen, equipment and damage charges", [
+        ["Linen, bathrobes, equipment and damage charges", [
           "Bed linen, towels (bath and pool), electronic devices and furniture in general must be returned in perfect condition.",
-          "Any damage, permanent stain or loss of decorative objects, equipment or linen will be charged to the guest at the market cost of replacement or repair."]],
+          "<b>Bathrobes:</b> they are for use only inside the bedrooms and bathrooms, not on the patio or by the pool. Using them elsewhere, or asking for laundry outside the house's regular cycle, adds an extra laundry charge.",
+          "Any damage, permanent stain or loss of decorative objects, equipment, bathrobes or linen will be charged to the guest at the market cost of replacement or repair."]],
         ["Insulated tumblers (Yeti)", [
           "The Yeti-style insulated tumblers provided for your comfort belong to the house and must be returned at the end of your stay. If lost or not returned, a charge of <b>$100 USD per tumbler</b> will apply."]]
       ] },
       { id: "convivencia", n: "III", h: "Living together, experience and boutique service", rules: [
-        ["Staff hours", [
-          "Our service team will be happy to look after you from 7:30 AM to 9:30 PM."]],
-        ["Meal planning", [
-          "So we can buy fresh ingredients and offer you the best kitchen service, all meals must be planned with the team the day before."]],
+        ["Staff hours, scope and routines", [
+          "Our service team will be happy to look after you from 7:30 AM to 9:30 PM.",
+          "<b>Service within the house:</b> for house policy and workplace safety, our team works only inside Casa Maracuyá. Staff cannot be asked to leave the property or to accompany the group on outings or activities elsewhere.",
+          "<b>Cleaning in rounds:</b> the common areas are cleaned and the pool deck is dried in scheduled rounds and after each activity, not every time the floor gets wet."]],
+        ["Meal planning and extras", [
+          "So we can buy fresh ingredients and offer you the best kitchen service, all meals must be planned with the team the day before.",
+          "<b>Extras:</b> the Full Experience includes breakfast, lunch (or the cooler with snacks), dinner with dessert and the drinks served with each meal. Any additional food, snacks or drinks count as extras and are added to your bill at the end of your stay."]],
         ["Smoke-free policy", [
           "To preserve the house and for everyone's comfort, smoking is not allowed in the bedrooms or any enclosed area. Smoking is only allowed in open-air areas, using the ashtrays."]],
         ["Noise and quiet hours", [
           "Please keep the music down after 11:00 PM to keep the peace and respect the calm of the surroundings."]],
         ["Responsible use of water and energy", [
-          "Adícora is a natural paradise with precious resources. Please use fresh water mindfully and keep doors and windows closed while the air conditioning is on."]],
+          "Adícora is a natural paradise with precious resources. Please use fresh water mindfully and keep doors and windows closed while the air conditioning is on.",
+          "<b>Bedroom doors:</b> when you leave your room, close the door and switch off the air conditioning and the lights."]],
         ["Valuables", [
           "Casa Maracuyá is not responsible for the loss of money or valuables left unattended in common areas."]],
         ["Tips for the staff", [
