@@ -167,6 +167,9 @@ const real = {
     S.avisosOff = avp.error ? null : avp.data.filter(x => !x.activo).map(x => x.tipo);
     const avd = await supabase.from("avisos_dispositivos").select("*");
     S.dispositivos = avd.error ? [] : avd.data.map(x => ({ id: x.id, who: x.perfil_id, equipo: x.equipo, plat: x.plataforma, movil: x.movil, app: x.instalada, avisos: x.avisos, visto: ms(x.visto), vistoApp: ms(x.visto_app) }));
+    // 0054: la campanita: mis avisos de los últimos 30 días. null = aún sin la migración.
+    const mav = await supabase.rpc("mis_avisos", { p_limite: 40 });
+    S.misAvisos = mav.error ? null : (mav.data || []).map(x => ({ id: x.id, tipo: x.tipo, title: x.titulo, body: x.cuerpo, url: x.url, at: ms(x.creado), nuevo: x.nuevo }));
     // 0047: el colchón mínimo del flujo de caja (solo lo leen Dirección y Administración). undefined = aún sin la migración.
     const af = await supabase.from("ajustes_finanzas").select("colchon_usd").limit(1);
     S.colchon = af.error ? undefined : (af.data?.[0]?.colchon_usd != null ? +af.data[0].colchon_usd : null);
@@ -301,6 +304,7 @@ const real = {
   async borrarSuscripcion(_S, endpoint) { ok(await supabase.rpc("borrar_suscripcion", { p_endpoint: endpoint })); },
   async guardarPreferenciaAviso(_S, tipo, activo) { ok(await supabase.rpc("guardar_preferencia_aviso", { p_tipo: tipo, p_activo: activo })); },
   async configurarAvisos() { const u = import.meta.env.VITE_SUPABASE_URL; if (u) await supabase.rpc("avisos_configurar_desde_panel", { p_url: `${u.replace(/\/+$/, "")}/functions/v1/enviar-avisos` }); },
+  async marcarAvisosVistos() { ok(await supabase.rpc("avisos_marcar_vistos")); },
   async avisoPrueba() { ok(await supabase.rpc("aviso_prueba")); },
   async llaveAvisos() { return ok(await supabase.rpc("avisos_llave_publica")); },
   async guardarPrecioExtra(_S, p) { return ok(await supabase.rpc("guardar_precio_extra", { p })); },

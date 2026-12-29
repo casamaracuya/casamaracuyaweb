@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./admin.css";
 import { api } from "../lib/api.js";
-import { useDispositivo, useAbrirAviso, VentanaApp } from "./avisos.jsx";
+import { useDispositivo, useAbrirAviso, VentanaApp, Campana } from "./avisos.jsx";
 import { supabase, LINK_TYPE } from "../lib/supabase.js";
 import { Login, SetPassword, NoRole, NotConfigured, Splash } from "./Access.jsx";
 import { Tour, tourSeen } from "./Tour.jsx";
@@ -160,6 +160,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
               <div className="nb-right">
                 {canMove && <button className="icon-btn press nb-doc" onClick={() => openSheet("budget")} aria-label="Hacer un presupuesto" title="Presupuesto"><Icon n="receipt" c="s" /></button>}
                 {plus && <button className="icon-btn press" onClick={() => openSheet(plus)} aria-label="Agregar"><Icon n="plus" c="s" /></button>}
+                <Campana />
                 <button className="avatar-btn press" onClick={() => openSheet("profile")} aria-label={`Perfil: ${R.name}`}><span className="avatar" style={{ background: `var(--r-${role})`, color: `var(--r-${role}-ink)` }}><Icon n={R.icon} c="s" w="d" /></span></button>
               </div>
             </div>

@@ -4,6 +4,7 @@
 // · Cada apertura anota el teléfono (instalada o no) para no volver a invitar a quien ya lo tiene.
 import { useEffect, useState } from "react";
 import { useMC, Icon, Switch, Err } from "./ui.jsx";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api.js";
 
 // Qué avisos existen y a qué roles les llegan (igual que los triggers de 0052).
@@ -201,4 +202,44 @@ export function estadoApp(S, id) {
   if (ds.some(d => d.avisos)) return { t: "Con avisos", c: "good" };
   if (ds.some(d => d.app)) return { t: "App sin avisos", c: "" };
   return { t: "Sin la app", c: "" };
+}
+
+// ---------- La campanita (0054): los avisos también dentro del panel ----------
+const ICONO = { solicitud: "reservas", confirmada: "check", pago: "pagos", aprobacion: "alert", ficha: "huespedes", menu_elegido: "chef",
+  menu_por_aprobar: "chef", menu_resuelto: "chef", tarea: "tareas", dano: "wrench", resumen: "sun", extras: "receipt", factura: "money", prueba: "bell" };
+const hora = t => new Date(t).toLocaleTimeString("es-VE", { hour: "numeric", minute: "2-digit" });
+function cuando(t) {
+  const d = new Date(t), hoy = new Date(); const dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const n = Math.round((dia(hoy) - dia(d)) / 864e5);
+  return n === 0 ? "Hoy" : n === 1 ? "Ayer" : d.toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase());
+}
+export const nuevosAvisos = S => (S.misAvisos || []).filter(a => a.nuevo).length;
+
+export function Campana() {
+  const { S, openSheet } = useMC();
+  if (S.misAvisos == null) return null;
+  const n = nuevosAvisos(S);
+  return <button className="icon-btn press campana" onClick={() => openSheet("avisos")} aria-label={n ? `Avisos: ${n} nuevos` : "Avisos"} title="Avisos">
+    <Icon n="bell" c="s" w={n ? "f" : "r"} />{n > 0 && <span className="campana-n" aria-hidden="true">{n > 9 ? "9+" : n}</span>}</button>;
+}
+
+export function AvisosSheet() {
+  const { S, act, closeSheet } = useMC();
+  const nav = useNavigate();
+  const [nuevos] = useState(() => new Set((S.misAvisos || []).filter(a => a.nuevo).map(a => a.id)));
+  // Al abrir quedan vistos (el numerito baja); los que eran nuevos se siguen marcando mientras está abierta.
+  useEffect(() => { if (nuevos.size) act(a => a.marcarAvisosVistos(), null, { quiet: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const xs = S.misAvisos || [];
+  const ir = a => { closeSheet(); if (a.url && a.url.startsWith("/admin")) setTimeout(() => nav(a.url), 60); };
+  if (!xs.length) return <div className="avs-vacio"><span className="app-ico"><Icon n="bell" c="s" w="f" /></span>
+    <b>Sin avisos por ahora</b><p>Aquí verás las solicitudes, pagos, tareas y menús que te tocan.</p></div>;
+  const grupos = []; xs.forEach(a => { const g = cuando(a.at); const last = grupos[grupos.length - 1]; if (last && last.g === g) last.xs.push(a); else grupos.push({ g, xs: [a] }); });
+  return <>
+    {grupos.map(({ g, xs }) => <section key={g} className="sec"><div className="sec-h">{g}</div><div className="group inset-ico">{xs.map(a =>
+      <button key={a.id} type="button" className={`row press avs-row ${nuevos.has(a.id) ? "nuevo" : ""}`} onClick={() => ir(a)}>
+        <span className="ico"><Icon n={ICONO[a.tipo] || "bell"} c="s" /></span>
+        <span className="grow"><span className="t">{a.title}</span>{a.body && <span className="st">{a.body}</span>}</span>
+        <span className="avs-h">{nuevos.has(a.id) && <span className="avs-punto" aria-label="Nuevo" />}{hora(a.at)}</span></button>)}</div></section>)}
+    <p className="sec-f">Se guardan los avisos del último mes. En Mi perfil eliges cuáles te llegan.</p>
+  </>;
 }

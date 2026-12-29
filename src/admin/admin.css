@@ -1040,3 +1040,13 @@ button.row:active,a.row:active{background:var(--fill)}
 @keyframes vapp-in{from{opacity:0}}
 @keyframes vapp-up{from{opacity:0;transform:scale(.96)}}
 @media (prefers-reduced-motion:reduce){.vapp-fondo,.vapp{animation:none}}
+/* La campanita (0054) */
+.campana{position:relative}
+.campana-n{position:absolute;top:2px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#D14B3C;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--base,#F9FFF4);font-variant-numeric:tabular-nums}
+.avs-row .t{white-space:normal}
+.avs-row.nuevo .t{font-weight:700}
+.avs-h{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:start;padding-top:2px}
+.avs-punto{width:8px;height:8px;border-radius:50%;background:var(--accent-ink)}
+.avs-vacio{display:grid;justify-items:center;text-align:center;gap:6px;padding:40px 24px}
+.avs-vacio b{font-size:16px;color:var(--ink)}
+.avs-vacio p{margin:0;font-size:14px;color:var(--ink2);max-width:28ch}
