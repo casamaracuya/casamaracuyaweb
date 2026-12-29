@@ -159,6 +159,10 @@ select pg_temp.probar('Anota el teléfono abierto desde el navegador', 'servicio
 select pg_temp.probar('Lo abre desde el ícono: queda instalada', 'servicio', $q$select 1 from (select marcar_dispositivo('{"equipo":"tel-s","plataforma":"ios","movil":true,"instalada":true,"avisos":true}')) x$q$, 'funciona');
 select pg_temp.probar('Vuelve por el navegador: sigue instalada', 'servicio', $q$select 1 from (select marcar_dispositivo('{"equipo":"tel-s","plataforma":"ios","movil":true,"instalada":false}')) x$q$, 'funciona');
 select pg_temp.chk('Instalada y con avisos (no se le vuelve a invitar)', exists (select 1 from avisos_dispositivos where perfil_id = pg_temp.uid('servicio') and instalada and avisos and plataforma = 'ios'));
+select pg_temp.chk('Guarda cuándo la abrió desde el ícono (0053)', (select visto_app is not null from avisos_dispositivos where perfil_id = pg_temp.uid('servicio')));
+update avisos_dispositivos set visto_app = now() - interval '20 days' where perfil_id = pg_temp.uid('servicio');
+select pg_temp.probar('Por el navegador no cambia esa fecha', 'servicio', $q$select 1 from (select marcar_dispositivo('{"equipo":"tel-s","plataforma":"ios","movil":true,"instalada":false}')) x$q$, 'funciona');
+select pg_temp.chk('…sigue siendo de hace 20 días (se le vuelve a invitar)', (select visto_app < now() - interval '19 days' from avisos_dispositivos where perfil_id = pg_temp.uid('servicio')));
 select pg_temp.probar('Ve su teléfono', 'servicio', $q$select count(*) from avisos_dispositivos$q$, 'hay');
 select pg_temp.probar('Otro del equipo no lo ve', 'cocina', $q$select count(*) from avisos_dispositivos$q$, 'cero');
 select pg_temp.probar('Dirección ve quién lo tiene instalado', 'direccion', $q$select count(*) from avisos_dispositivos$q$, 'hay');

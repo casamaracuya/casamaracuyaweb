@@ -37,8 +37,9 @@ const permiso = () => (soportaAvisos() ? Notification.permission : "unsupported"
 // El instalador de Android llega antes de que React monte: se guarda aquí.
 let instalador = null; const oyentes = new Set();
 if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalador = e; oyentes.forEach(f => f()); });
-  window.addEventListener("appinstalled", () => { instalador = null; LS("mc-app-instalada", "1"); oyentes.forEach(f => f()); });
+  // Si el navegador ofrece instalar, es que en este teléfono NO está instalada (por ejemplo, la borraron).
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalador = e; try { localStorage.removeItem("mc-app-visto"); } catch { /* sin almacenamiento */ } oyentes.forEach(f => f()); });
+  window.addEventListener("appinstalled", () => { instalador = null; LS("mc-app-visto", String(Date.now())); oyentes.forEach(f => f()); });
 }
 
 async function registroSW() {
@@ -78,7 +79,7 @@ export function useDispositivo(S, me) {
     if (!me?.id || S.avisosOff == null) return;
     let vivo = true;
     (async () => {
-      const app = esApp(); if (app) LS("mc-app-instalada", "1");
+      const app = esApp(); if (app) LS("mc-app-visto", String(Date.now()));
       let avisos;
       if (soportaAvisos() && permiso() === "granted") {
         try { const reg = await registroSW(); const sub = await reg?.pushManager.getSubscription();
@@ -108,28 +109,33 @@ export function useAbrirAviso(nav) {
 // Se ve como el aviso de permiso del teléfono: una pregunta y dos botones. El teléfono solo deja abrir
 // su instalador o su permiso después de un toque de la persona, por eso primero sale esta ventana.
 const SIETE_DIAS = 7 * 864e5;
-let vistaEnSesion = false;
+let vistaEnSesion = false, forzar = false;
+// Desde el perfil: «Instalar el panel en este teléfono» abre la ventana aunque se haya dicho «Ahora no».
+export function abrirVentanaApp() { forzar = true; vistaEnSesion = false; oyentes.forEach(f => f()); }
 export function VentanaApp() {
   const { S, me, act, toast } = useMC();
   const [, setTic] = useState(0);
   const [pasos, setPasos] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [cerrada, setCerrada] = useState(vistaEnSesion);
-  useEffect(() => { const f = () => setTic(t => t + 1); oyentes.add(f); return () => oyentes.delete(f); }, []);
+  useEffect(() => { const f = () => { if (forzar) setCerrada(false); setTic(t => t + 1); }; oyentes.add(f); return () => oyentes.delete(f); }, []);
   if (cerrada || !me?.id || S.avisosOff == null) return null;
   const app = esApp(), mov = esMovil(), plat = plataforma();
-  const yaLaTiene = LS("mc-app-instalada") === "1" || (S.dispositivos || []).some(d => d.who === me.id && d.app);
+  // ¿Ya la tiene? Si el navegador ofrece instalar, no. Si no, sí cuando la abrió desde el ícono en los últimos 14 días
+  // (en este teléfono o, en iPhone, en cualquiera suyo): si la borró, a los 14 días se le vuelve a invitar.
+  const reciente = t => t && Date.now() - t < 14 * 864e5;
+  const yaLaTiene = !instalador && (reciente(Number(LS("mc-app-visto") || 0)) || (S.dispositivos || []).some(d => d.who === me.id && reciente(d.vistoApp)));
   const pospuesta = Date.now() - Number(LS(`mc-app-cerrada:${me.id}`) || 0) < SIETE_DIAS;
-  const ahoraNo = () => { LS(`mc-app-cerrada:${me.id}`, String(Date.now())); vistaEnSesion = true; setCerrada(true); };
-  const listo = () => { vistaEnSesion = true; setCerrada(true); };
+  const ahoraNo = () => { LS(`mc-app-cerrada:${me.id}`, String(Date.now())); vistaEnSesion = true; forzar = false; setCerrada(true); };
+  const listo = () => { vistaEnSesion = true; forzar = false; setCerrada(true); };
 
   let modo = null;
-  if (!app && mov && !yaLaTiene && !pospuesta) modo = "instalar";
+  if (!app && mov && (forzar || (!yaLaTiene && !pospuesta))) modo = "instalar";
   else if (app && soportaAvisos() && permiso() === "default" && !pospuesta) modo = "avisos";
   if (!modo) return null;
 
   const instalar = async () => {
     if (instalador) { instalador.prompt(); const r = await instalador.userChoice.catch(() => null); instalador = null;
-      if (r?.outcome === "accepted") { LS("mc-app-instalada", "1"); toast("Listo: abre el panel desde el ícono nuevo"); listo(); } else setTic(t => t + 1); return; }
+      if (r?.outcome === "accepted") { LS("mc-app-visto", String(Date.now())); toast("Listo: abre el panel desde el ícono nuevo"); listo(); } else setTic(t => t + 1); return; }
     setPasos(true);
   };
   const permitir = async () => { setBusy(true); setErr("");
@@ -164,7 +170,7 @@ export function VentanaApp() {
 
 // ---------- En el perfil: este teléfono y qué avisos llegan ----------
 export function AvisosPerfil() {
-  const { S, me, role, act, toast } = useMC();
+  const { S, me, role, act, toast, closeSheet } = useMC();
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   if (!me?.id || S.avisosOff == null) return null;
   const mio = (S.dispositivos || []).find(d => d.who === me.id && d.equipo === equipoId());
@@ -177,6 +183,8 @@ export function AvisosPerfil() {
         <span className="st">{activos ? "Activados" : !soportaAvisos() ? (plataforma() === "ios" && !esApp() ? "Abre el panel desde el ícono de tu pantalla de inicio" : "Este navegador no recibe avisos") : permiso() === "denied" ? "Bloqueados en los ajustes del teléfono" : "Desactivados"}</span></span>
         {soportaAvisos() && permiso() !== "denied" && <button type="button" className={`btn small ${activos ? "plain" : ""} press`} style={{ width: "auto" }} disabled={busy}
           onClick={() => run(async () => { if (activos) { await desactivarAvisos(S); toast("Avisos desactivados en este teléfono"); } else { await activarAvisos(S); toast("Avisos activados"); } })}>{activos ? "Desactivar" : "Activar"}</button>}</div>
+      {esMovil() && !esApp() && <button type="button" className="row press" onClick={() => { closeSheet(); abrirVentanaApp(); }}>
+        <span className="grow"><span className="t">Instalar el panel en este teléfono</span><span className="st">Para abrirlo como una app y recibir los avisos</span></span><Icon n="chev" c="s chev" /></button>}
       {activos && <button type="button" className="row press" disabled={busy} onClick={() => run(async () => { await api.avisoPrueba(S); toast("En un minuto te llega el aviso de prueba"); })}>
         <span className="grow"><span className="t">Enviarme un aviso de prueba</span><span className="st">Llega en menos de un minuto</span></span><Icon n="chev" c="s chev" /></button>}
     </div>
