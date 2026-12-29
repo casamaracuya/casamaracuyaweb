@@ -79,15 +79,15 @@ insert into huespedes (id, nombre, telefono) values ('00000000-0000-0000-0000-00
 -- ---------- Solicitud nueva (la crea el huésped desde la web) ----------
 insert into reservas (id, huesped_id, plan, personas, llegada, salida, estado, canal)
   values (:R, '00000000-0000-0000-0000-000000000052', 'plena', 4, date '2099-10-01', date '2099-10-04', 'nueva', 'Web');
-select pg_temp.chk('Solicitud nueva → Recepción y Dirección', pg_temp.para('solicitud') = 'direccion,recepcion', pg_temp.para('solicitud'));
-select pg_temp.chk('El aviso lleva nombre, fechas y abre la reserva',
-  exists (select 1 from avisos_cola where tipo = 'solicitud' and titulo = 'Nueva solicitud: Bea' and cuerpo = '1–4 oct · 4 personas' and url = '/admin/reservas?res=' || :R),
-  (select titulo || ' | ' || cuerpo || ' | ' || url from avisos_cola where tipo = 'solicitud'));
+select pg_temp.chk('Una solicitud nueva ya no avisa (la atiende Dirección por WhatsApp, 0055)', not exists (select 1 from avisos_cola where tipo = 'solicitud'));
+select pg_temp.como('recepcion'); update reservas set estado = 'confirmada' where id = :R; select pg_temp.como(null);
+select pg_temp.chk('Confirmada: lleva nombre y fechas y abre la reserva',
+  exists (select 1 from avisos_cola where tipo = 'confirmada' and titulo = 'Reserva confirmada: Bea' and cuerpo = '1–4 oct' and url = '/admin/reservas?res=' || :R),
+  (select titulo || ' | ' || cuerpo || ' | ' || url from avisos_cola where tipo = 'confirmada'));
 select pg_temp.chk('El aviso no lleva el teléfono del huésped', not exists (select 1 from avisos_cola where titulo || cuerpo like '%0052%'));
 
 -- ---------- Confirmada, pago y cobro por aprobar; quien registra no se avisa a sí mismo ----------
 select pg_temp.como('recepcion');
-update reservas set estado = 'confirmada' where id = :R;
 insert into pagos (reserva_id, monto, metodo, tipo) values (:R, 100, 'Zelle', 'Pago');
 select pg_temp.como(null);
 select pg_temp.chk('Confirmada → solo Dirección (Recepción la confirmó)', pg_temp.para('confirmada') = 'direccion', pg_temp.para('confirmada'));
