@@ -98,7 +98,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
 
   useEffect(() => { const f = () => setScrolled(window.scrollY > 44); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
-  useEffect(() => { const f = e => { if (e.key === "Escape") closeSheet(); }; document.addEventListener("keydown", f); return () => document.removeEventListener("keydown", f); });
+  useEffect(() => { const f = e => { if (e.key === "Escape") { if (salir) setSalir(false); else pedirCerrar(); } }; document.addEventListener("keydown", f); return () => document.removeEventListener("keydown", f); });
 
   const toast = useCallback(m => { if (!m) return; setToastMsg(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(""), 2600); }, []);
   // Una hoja abierta desde otra recuerda de dónde vino: arriba sale «Volver». Si al terminar se vuelve
@@ -109,7 +109,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
     if (!sheetOpen) { lastFocus.current = document.activeElement; pila.current = []; }
     else if (sheet) { const top = pila.current[pila.current.length - 1];
       if (igual(top, { type, props })) pila.current = pila.current.slice(0, -1); else if (!igual(sheet, { type, props })) pila.current = [...pila.current, { type: sheet.type, props: sheet.props }]; }
-    setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
+    sucio.current = false; setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
   const volver = () => { const top = pila.current[pila.current.length - 1]; if (!top) return; pila.current = pila.current.slice(0, -1); setSheet({ ...top, k: Date.now() }); };
   // 0052: anotar este teléfono, abrir lo que avisa un aviso tocado (?res=…) y los avisos con el panel abierto.
   useDispositivo(S, me);
@@ -117,39 +117,35 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
   useEffect(() => { const q = new URLSearchParams(window.location.search); const id = q.get("res");
     if (id && S.reservas.some(r => r.id === id)) { openSheet("res", { id }); q.delete("res"); window.history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : "")); }
   }, [params.view, S.reservas.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Bajar la hoja con el dedo para cerrarla (desde la barra de arriba, o desde el contenido si ya está arriba del todo).
+  // Bajar la hoja con el dedo para cerrarla, SOLO desde la barra de arriba (la rayita y el título).
+  // Desde el contenido no: al desplazar un formulario se cerraba sin querer y se perdía lo escrito.
   const sheetRef = useRef(null), dragRef = useRef(null), bodyRef = useRef(null);
-  const cerrarRef = useRef(null);
+  const cerrarRef = useRef(null), sucio = useRef(false);
+  const [salir, setSalir] = useState(false);
   useEffect(() => {
     const el = sheetRef.current, head = dragRef.current, body = bodyRef.current; if (!el || !head || !body) return;
-    let y0 = 0, t0 = 0, dy = 0, activo = false, desde = null;
-    const mover = y => { dy = Math.max(0, y - y0); el.style.transition = "none"; el.style.transform = `translateY(${dy}px)`; };
-    const soltar = () => {
+    let y0 = 0, t0 = 0, dy = 0, activo = false;
+    const pd = e => { if (e.button > 0 || e.target.closest("button, a, input")) return; y0 = e.clientY; t0 = Date.now(); dy = 0; activo = true; head.setPointerCapture?.(e.pointerId); };
+    const pm = e => { if (!activo) return; e.preventDefault(); dy = Math.max(0, e.clientY - y0); el.style.transition = "none"; el.style.transform = `translateY(${dy}px)`; };
+    const pu = () => {
       if (!activo) return; activo = false;
       const v = dy / Math.max(1, Date.now() - t0);
       el.style.transition = "";
-      if (dy > 110 || (dy > 30 && v > 0.6)) { el.style.transform = "translateY(105%)"; cerrarRef.current?.(); setTimeout(() => { el.style.transform = ""; }, 500); }
-      else el.style.transform = "";
+      if ((dy > 140 || (dy > 40 && v > 0.7)) && !sucio.current) { el.style.transform = "translateY(105%)"; cerrarRef.current?.(); setTimeout(() => { el.style.transform = ""; }, 500); }
+      else { el.style.transform = ""; if (dy > 140 || (dy > 40 && v > 0.7)) cerrarRef.current?.(); }
       dy = 0;
     };
-    const ini = (y, d) => { y0 = y; t0 = Date.now(); dy = 0; desde = d; activo = d === "head"; };
-    // Barra de arriba: dedo o mouse.
-    const pd = e => { if (e.button > 0 || e.target.closest("button, a, input")) return; ini(e.clientY, "head"); head.setPointerCapture?.(e.pointerId); };
-    const pm = e => { if (activo && desde === "head") { e.preventDefault(); mover(e.clientY); } };
-    const pu = () => { if (desde === "head") soltar(); };
+    // Lo que se escribe en la hoja la marca como «con cambios» (para preguntar antes de cerrarla).
+    const marca = e => { if (e.target.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select")) sucio.current = true; };
     head.addEventListener("pointerdown", pd); head.addEventListener("pointermove", pm); head.addEventListener("pointerup", pu); head.addEventListener("pointercancel", pu);
-    // Contenido: solo si ya está arriba del todo y el dedo baja.
-    const ts = e => { if (e.touches.length === 1) { ini(e.touches[0].clientY, "body"); activo = false; } };
-    const tm = e => { if (desde !== "body" || e.touches.length !== 1) return; const d = e.touches[0].clientY - y0;
-      if (!activo && d > 6 && body.scrollTop <= 0) activo = true;
-      if (activo) { if (e.cancelable) e.preventDefault(); mover(e.touches[0].clientY); } };
-    const te = () => { if (desde === "body") soltar(); };
-    body.addEventListener("touchstart", ts, { passive: true }); body.addEventListener("touchmove", tm, { passive: false }); body.addEventListener("touchend", te); body.addEventListener("touchcancel", te);
+    body.addEventListener("input", marca);
     return () => { head.removeEventListener("pointerdown", pd); head.removeEventListener("pointermove", pm); head.removeEventListener("pointerup", pu); head.removeEventListener("pointercancel", pu);
-      body.removeEventListener("touchstart", ts); body.removeEventListener("touchmove", tm); body.removeEventListener("touchend", te); body.removeEventListener("touchcancel", te); };
+      body.removeEventListener("input", marca); };
   }, []);
-  const closeSheet = () => { setSheetOpen(false); pila.current = []; setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
-  cerrarRef.current = closeSheet;
+  const closeSheet = () => { sucio.current = false; setSalir(false); setSheetOpen(false); pila.current = []; setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
+  // Cerrar a pedido de la persona (Cerrar, tocar fuera, Esc o bajar la hoja): si escribió algo, se pregunta antes.
+  const pedirCerrar = () => { if (sucio.current) setSalir(true); else closeSheet(); };
+  cerrarRef.current = pedirCerrar;
 
   // Ejecuta una acción de datos, recarga y avisa. Devuelve el mensaje de error (o nada).
   const bound = useMemo(() => new Proxy({}, { get: (_t, k) => (...args) => api[k](S, ...args) }), [S]);
@@ -207,10 +203,15 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
       </div>
       {tour && <Tour uid={me?.id || "anon"} role={role} name={me?.name} onClose={() => setTour(false)} />}
       {!tour && <VentanaApp />}
-      <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={closeSheet} />
+      {salir && <div className="vapp-fondo" role="presentation" onClick={() => setSalir(false)}><div className="vapp" role="alertdialog" aria-modal="true" aria-labelledby="salir-t" onClick={e => e.stopPropagation()}>
+        <p id="salir-t" className="vapp-t">¿Salir sin guardar?</p>
+        <p className="vapp-s">Lo que escribiste en esta hoja se pierde.</p>
+        <div className="vapp-btns"><button type="button" className="press" autoFocus onClick={() => setSalir(false)}>Seguir aquí</button>
+          <button type="button" className="press vapp-peligro" onClick={closeSheet}>Salir sin guardar</button></div></div></div>}
+      <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={pedirCerrar} />
       <section ref={sheetRef} className={`sheet ${sheetOpen ? "open" : ""} ${sheet?.type === "budget" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div className="sheet-drag" ref={dragRef}><div className="grabber" aria-hidden="true" />
-        <div className="sheet-bar"><div className="l">{pila.current.length > 0 ? <button onClick={volver} className="volver"><Icon n="chevL" c="s" />Volver</button> : <button onClick={closeSheet}>Cerrar</button>}</div><h2 id="sheetTitle">{sheetDef ? (typeof sheetDef[0] === "function" ? sheetDef[0](sheet.props || {}, S) : sheetDef[0]) : ""}</h2><div className="r">{pila.current.length > 0 && <button onClick={closeSheet}>Cerrar</button>}</div></div></div>
+        <div className="sheet-bar"><div className="l">{pila.current.length > 0 ? <button onClick={volver} className="volver"><Icon n="chevL" c="s" />Volver</button> : <button onClick={pedirCerrar}>Cerrar</button>}</div><h2 id="sheetTitle">{sheetDef ? (typeof sheetDef[0] === "function" ? sheetDef[0](sheet.props || {}, S) : sheetDef[0]) : ""}</h2><div className="r">{pila.current.length > 0 && <button onClick={closeSheet}>Cerrar</button>}</div></div></div>
         <div className="sheet-body" ref={bodyRef}>{sheetDef && (() => { const C = sheetDef[1]; return <C key={sheet.k} {...sheet.props} />; })()}</div>
       </section>
       <div className={`toast ${toastMsg ? "show" : ""}`} role="status" aria-live="polite"><Icon n="check" w="b" /><span>{toastMsg}</span></div>

@@ -39,7 +39,8 @@ export function PayRow({ p }) {
 // «Registrar pago» y «Reserva pagada». tot: total de la estadía; before: lo ya pagado.
 // La cotización: el código trae lo que se cobra. ctx: { plan, in, out, quoteId } de la reserva.
 function useQuote(ctx, totIn, after) {
-  const { S } = useMC();
+  const { S, role } = useMC();
+  const jefe = ["direccion", "admin"].includes(role);   // 0056: Dirección y Administración no piden aprobación
   const linked = ctx.quoteId && (S.quotes || []).find(q => q.id === ctx.quoteId);
   const [code, setCode] = useState(linked ? linked.code : "");
   const [ok, setOk] = useState(!!linked);
@@ -70,7 +71,7 @@ function useQuote(ctx, totIn, after) {
     </div>}
     {show && <div className="aprob-card">
       <div className="ap-head"><span className="ap-ico"><Icon n="alert" c="s" w="f" /></span>
-        <div><b>Este cobro necesita aprobación</b><span>No coincide con la cotización{q ? ` ${q.code}` : ""}.</span></div></div>
+        <div><b>{jefe ? "No coincide con la cotización" : "Este cobro necesita aprobación"}</b><span>{jefe ? "Como eres Dirección, se registra directo con el motivo que escribas." : `No coincide con la cotización${q ? ` ${q.code}` : ""}.`}</span></div></div>
       {q && qTotal != null && after > qTotal && <div className="ap-cmp">
         <div><span>Cotizado</span><b>{money(qTotal)}</b></div>
         <div><span>Con este pago</span><b>{money(after)}</b></div>
@@ -79,9 +80,9 @@ function useQuote(ctx, totIn, after) {
         <ul className="ap-list">{diffs.filter(d => !(q && qTotal != null && after > qTotal && d.startsWith("Con este pago"))).map(d => <li key={d}>{d}</li>)}</ul>}
       <label htmlFor="payWhy" className="ap-l">¿Por qué es distinto?</label>
       <textarea id="payWhy" className="field-full" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: se sumaron 2 personas y el cliente ya pagó la diferencia" />
-      <p className="ap-foot"><Icon n="clock" c="s" />El pago queda en espera hasta que Administración lo apruebe.</p></div>}
+      <p className="ap-foot"><Icon n={jefe ? "check" : "clock"} c="s" />{jefe ? "Se registra al guardar y el motivo queda anotado en el pago." : "El pago queda en espera hasta que Administración lo apruebe."}</p></div>}
   </section>;
-  return { view, q, tot, diffs, show, reason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
+  return { view, q, tot, diffs, show, reason, jefe, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
 }
 
 // 0035: uno o varios pagos a la vez (por ejemplo 4 transferencias), cada uno con su método, monto,
@@ -90,9 +91,10 @@ const ABONO_NORMAL = 70, DIAS_SALDO = 7;
 const num = v => { const n = Number(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(n) ? NaN : n; };
 const numUsd = v => Number(String(v).replace(",", "."));
 function usePay(tot, before, opens, llegada) {
-  const { me, S } = useMC();
+  const { me, S, role } = useMC();
+  const jefe = ["direccion", "admin"].includes(role);
   const tasaHoy = S.tasa?.eur ? String(S.tasa.eur).replace(".", ",") : "";
-  const nuevo = () => ({ k: Math.random().toString(36).slice(2), amt: "", method: METODOS[0], rate: tasaHoy, ref: "", cashWith: me?.name || "", file: null, preview: "" });
+  const nuevo = () => ({ k: Math.random().toString(36).slice(2), amt: "", method: METODOS[0], rate: tasaHoy, ref: "", sinRef: false, notaRef: "", cashWith: me?.name || "", file: null, preview: "" });
   const [items, setItems] = useState(() => [nuevo()]);
   useEffect(() => { if (tasaHoy) setItems(xs => xs.map(x => x.rate ? x : { ...x, rate: tasaHoy })); }, [tasaHoy]); // eslint-disable-line react-hooks/exhaustive-deps
   const upd = (k, patch) => setItems(xs => xs.map(x => x.k === k ? { ...x, ...patch } : x));
@@ -140,7 +142,8 @@ function usePay(tot, before, opens, llegada) {
       else if (Math.abs(d.monto - escrito) > Math.max(1, d.monto * 0.005)) dif.push(`el monto del comprobante es ${d.moneda === "Bs" ? "Bs." : "$"} ${Number(d.monto).toLocaleString("es-VE")} y escribiste ${c.bs ? "Bs." : "$"} ${escrito.toLocaleString("es-VE")}`);
     }
     const nr = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    if (d.referencia && !c.cash && it.ref.trim()) { const a = nr(d.referencia), b = nr(it.ref); if (a && b && !a.includes(b) && !b.includes(a)) dif.push(`la referencia del comprobante es ${d.referencia}`); }
+    // Binance da un ID de la orden distinto a quien paga y a quien recibe: ahí no se compara la referencia.
+    if (d.referencia && !c.cash && it.ref.trim() && it.method !== "Binance (USDT)") { const a = nr(d.referencia), b = nr(it.ref); if (a && b && !a.includes(b) && !b.includes(a)) dif.push(`la referencia del comprobante es ${d.referencia}`); }
     const mapa = { "Zelle": "Zelle", "Binance (USDT)": "Binance (USDT)", "Pago móvil": "Pago móvil", "Transferencia Bs": "Pago móvil" };
     if (mapa[d.metodo] && mapa[d.metodo] !== it.method && !c.cash) dif.push(`el comprobante parece de ${d.metodo}`);
     if (leidoTxt) lineas.push(`Se lee: ${leidoTxt}`);
@@ -156,8 +159,9 @@ function usePay(tot, before, opens, llegada) {
       if (c.bs && !(num(it.amt) > 0)) return pre + "escribe el monto en bolívares.";
       if (c.bs && !(numUsd(it.rate) > 0)) return pre + "escribe la tasa BCV del euro.";
       if (!(c.usd > 0)) return pre + "escribe el monto que recibiste.";
-      if (!c.cash && it.ref.trim().length < 4) return pre + "escribe la referencia del pago.";
-      if (!c.cash) { const key = it.method + "|" + it.ref.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); if (refs.has(key)) return pre + "esa referencia está repetida en otro pago."; refs.add(key); }
+      if (!c.cash && it.sinRef && jefe) { if (it.notaRef.trim().length < 5) return pre + "escribe por qué no tienes la referencia."; }
+      else if (!c.cash && it.ref.trim().length < 4) return pre + "escribe la referencia del pago.";
+      if (!c.cash && !(it.sinRef && jefe)) { const key = it.method + "|" + it.ref.replace(/[^A-Za-z0-9]/g, "").toUpperCase(); if (refs.has(key)) return pre + "esa referencia está repetida en otro pago."; refs.add(key); }
       if (c.cash && it.cashWith.trim().length < 2) return pre + "anota quién tiene el dinero en efectivo.";
       if (!it.file) return pre + (c.cash ? "sube la foto del recibo firmado por el cliente." : "sube el comprobante del pago.");
     }
@@ -165,7 +169,7 @@ function usePay(tot, before, opens, llegada) {
   };
   const payloads = paths => items.map((it, i) => { const c = calc(it);
     return { monto: c.bs ? null : c.usd, metodo: it.method, moneda: c.moneda, monto_original: c.bs ? num(it.amt) : null, tasa: c.bs ? numUsd(it.rate) : null,
-      referencia: c.cash ? "" : it.ref.trim(), comprobante: paths[i], efectivo_lo_tiene: c.cash ? it.cashWith.trim() : "", verificacion: verificar(it)?.nota || "" }; });
+      referencia: c.cash || (it.sinRef && jefe) ? "" : it.ref.trim(), ...(!c.cash && it.sinRef && jefe ? { sin_referencia: true, nota_referencia: it.notaRef.trim() } : {}), comprobante: paths[i], efectivo_lo_tiene: c.cash ? it.cashWith.trim() : "", verificacion: verificar(it)?.nota || "" }; });
   const files = items.map(it => it.file);
   const avisos = [];
   if (opens && sum > 0 && pct != null && pct < ABONO_NORMAL) avisos.push(`El abono es del ${pct} %. Lo normal para reservar es el ${ABONO_NORMAL} %: puedes seguir igual.`);
@@ -190,7 +194,9 @@ function usePay(tot, before, opens, llegada) {
           <div className="row"><label className="k" htmlFor={`payAmt${sx}`}>{c.bs ? "Monto en Bs." : "Monto recibido"}</label><span className="pre">{c.bs ? "Bs." : "$"}</span><input id={`payAmt${sx}`} style={anchoMonto(it.amt)} className="field-in money" inputMode="decimal" placeholder="0" value={it.amt} onChange={e => upd(it.k, { amt: e.target.value })} /></div>
           {c.bs && <div className="row"><label className="k" htmlFor={`payRate${sx}`}>Tasa BCV del euro{S.tasa?.fecha ? <small className="k-sub">del {fdate(S.tasa.fecha)}</small> : null}</label><span className="pre">Bs./€</span><input id={`payRate${sx}`} style={anchoMonto(it.rate)} className="field-in money" inputMode="decimal" placeholder="0" value={it.rate} onChange={e => upd(it.k, { rate: e.target.value })} /></div>}
           {c.bs && <div className="row"><span className="k">Equivale a</span><span className="val">{c.usd > 0 ? money(c.usd) : "—"}</span></div>}
-          {!c.cash && <div className="row"><label className="k" htmlFor={`payRef${sx}`}>Referencia</label><input id={`payRef${sx}`} className="field-in" value={it.ref} onChange={e => upd(it.k, { ref: e.target.value })} autoComplete="off" placeholder={it.method === "Binance (USDT)" ? "ID de la orden" : "Número de referencia"} /></div>}
+          {!c.cash && !(it.sinRef && jefe) && <div className="row"><label className="k" htmlFor={`payRef${sx}`}>Referencia</label><input id={`payRef${sx}`} className="field-in" value={it.ref} onChange={e => upd(it.k, { ref: e.target.value })} autoComplete="off" placeholder={it.method === "Binance (USDT)" ? "ID de la orden" : "Número de referencia"} /></div>}
+          {!c.cash && jefe && <div className="row"><label className="k" htmlFor={`paySinRef${sx}`}>No tengo la referencia<small className="k-sub">reservas viejas o si el cliente no la envió</small></label><Switch id={`paySinRef${sx}`} checked={it.sinRef} onChange={v => upd(it.k, { sinRef: v })} /></div>}
+          {!c.cash && jefe && it.sinRef && <div className="row"><label className="k" htmlFor={`payNotaRef${sx}`}>¿Por qué?</label><input id={`payNotaRef${sx}`} className="field-in" value={it.notaRef} onChange={e => upd(it.k, { notaRef: e.target.value })} autoComplete="off" placeholder="Ej.: reserva de diciembre, no tengo la orden" maxLength={300} /></div>}
           {c.cash && <div className="row"><label className="k" htmlFor={`payCash${sx}`}>Quién tiene el dinero</label><input id={`payCash${sx}`} className="field-in" value={it.cashWith} onChange={e => upd(it.k, { cashWith: e.target.value })} autoComplete="off" /></div>}
         </div></section>
         <section className="sec"><div className="sec-h">{c.cash ? "Recibo firmado por el cliente" : "Comprobante"}</div>
@@ -327,7 +333,7 @@ export function PaySheet({ id }) {
   const submit = async e => {
     e.preventDefault(); setErr("");
     const bad = P.check(); if (bad) return setErr(bad);
-    if (pend && Q.reason.trim().length < 5) return setErr("El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
+    if (pend && Q.reason.trim().length < 5) return setErr(Q.jefe ? "No coincide con la cotización: escribe el motivo (por ejemplo, reserva de diciembre con el precio de entonces)." : "El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
     setBusy(true); let res = null;
     let pend = 0;
     const er = await act(async a => { const paths = []; for (const f of P.files) paths.push(await a.subirComprobante(r.id, f));
@@ -346,7 +352,7 @@ export function PaySheet({ id }) {
     </div><p className="sec-f">{P.confirms ? "Con este abono la reserva se confirma, recibe su código y el huésped recibe el comprobante con lo pagado y lo que falta." : "Cada pago se suma al comprobante del huésped."}</p></section>
     {P.summary}{P.fields}
     <Err msg={err} />
-    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show && !Q.jefe ? "Pedir aprobación del cobro" : P.confirms ? `Registrar ${P.count > 1 ? `los ${P.count} pagos` : "el abono"} y confirmar` : P.count > 1 ? `Registrar los ${P.count} pagos` : "Registrar el pago"}</button></div>
   </form>;
 }
 
@@ -419,7 +425,7 @@ export function PaidSheet({ date }) {
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setErr("Revisa el correo: no parece válido. Si no lo tienes, déjalo vacío.");
     if (!n) return setErr("Revisa las fechas: la salida tiene que ser después de la llegada.");
     const bad = P.check(); if (bad) return setErr(bad);
-    if (pend && Q.reason.trim().length < 5) return setErr("El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
+    if (pend && Q.reason.trim().length < 5) return setErr(Q.jefe ? "No coincide con la cotización: escribe el motivo (por ejemplo, reserva de diciembre con el precio de entonces)." : "El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
     setBusy(true); const id = crypto.randomUUID(); let res = null;
     const er = await act(async a => { const paths = []; for (const fl of P.files) paths.push(await a.subirComprobante(id, fl));
       res = await a.crearReservaPagada(id, { nombre: f.name.trim() || kg.name, telefono: f.phone, email: f.email.trim(), idioma: f.lang, plan: f.plan, personas: f.people, mascota: f.pet,
@@ -464,7 +470,7 @@ export function PaidSheet({ date }) {
     <section className="sec"><div className="group"><div className="row"><label htmlFor="rpNotes" className="sr">Notas</label><textarea id="rpNotes" className="field-full" rows={2} placeholder="¿Celebran algo? ¿Alguna alergia? ¿Hora de llegada?" value={f.notes} onChange={e => set("notes", e.target.value)} /></div></div></section>
     {P.summary}{P.fields}
     <Err msg={err} />
-    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show ? "Anotar y pedir aprobación del cobro" : P.completes ? "Confirmar la reserva pagada" : "Confirmar la reserva con el abono"}</button></div>
+    <div className="btns"><button className="btn press" type="submit" disabled={busy}><Icon n="check" w="b" />{busy ? "Guardando…" : pend && Q.show && !Q.jefe ? "Anotar y pedir aprobación del cobro" : P.completes ? "Confirmar la reserva pagada" : "Confirmar la reserva con el abono"}</button></div>
   </form>;
 }
 
