@@ -6,7 +6,7 @@ import { PresupuestoSheet } from "./presupuesto.jsx";
 import { CuentaSheet, CuentaNuevaSheet, PagarCuentaSheet, ProveedoresSheet, ProveedorSheet } from "./cxp.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
-import { AvisosPerfil } from "./avisos.jsx";
+import { AvisosPerfil, AvisosSheet } from "./avisos.jsx";
 import { BloqueExtras, ExtraSheet, PrecioExtraSheet, faltaExtras, money as moneyX } from "./extras.jsx";
 import { LocCard, PayRow, PaySheet, CobrarExtrasSheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
 import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, ocupadas, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
@@ -827,7 +827,7 @@ function RoomSheet({ id }) {
 export const SHEETS = {
   budget: ["Presupuesto", BudgetSheet],
   room: [(p, S) => S.rooms.find(x => x.id === p.id)?.name || "Espacio", RoomSheet],
-  res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], cobrarExtras: ["Cobrar extras", CobrarExtrasSheet], extra: ["Anotar extra", ExtraSheet], precioExtra: [p => p.id ? "Extra" : "Nuevo extra", PrecioExtraSheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
+  res: [(p, S) => { const r = S.reservas.find(x => x.id === p.id); return r && [...SOLICITUD, ...ARCHIVO].includes(r.state) ? "Solicitud" : "Reserva"; }, ResSheet], pay: ["Registrar pago", PaySheet], avisos: ["Avisos", AvisosSheet], cobrarExtras: ["Cobrar extras", CobrarExtrasSheet], extra: ["Anotar extra", ExtraSheet], precioExtra: [p => p.id ? "Extra" : "Nuevo extra", PrecioExtraSheet], aprob: ["Cobro por aprobar", ApprovalSheet], hist: ["Historial", HistorySheet], guest: ["Huésped", GuestSheet], newRes: ["Nueva solicitud", NewResSheet], paid: ["Nueva reserva", PaidSheet],
   newTask: ["Nueva tarea", NewTaskSheet], block: ["Bloquear fechas", BlockSheet], task: ["Tarea", TaskSheet], newGuest: ["Nuevo huésped", NewGuestSheet],
   role: ["Rol", RoleSheet], person: ["Persona", PersonSheet], profile: ["Perfil", ProfileSheet], ficha: ["Ficha de registro", FichaSheet], total: ["Total y concepto", TotalSheet],
   fechas: [(p, S) => S.reservas.find(x => x.id === p.id)?.state === "cancelada" ? "Reactivar reserva" : "Cambiar fechas", FechasSheet], devol: ["Devolver dinero", DevolucionSheet], bs: ["En bolívares", BsSheet],
