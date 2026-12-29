@@ -9,7 +9,6 @@ import { api } from "../lib/api.js";
 
 // Qué avisos existen y a qué roles les llegan (igual que los triggers de 0052).
 export const AVISOS = [
-  ["solicitud", "Nueva solicitud de reserva", ["recepcion", "direccion"]],
   ["confirmada", "Reserva confirmada", ["direccion", "recepcion"]],
   ["pago", "Pago registrado o extras cobrados", ["direccion", "recepcion"]],
   ["aprobacion", "Cobro que espera tu aprobación", ["direccion", "admin"]],
