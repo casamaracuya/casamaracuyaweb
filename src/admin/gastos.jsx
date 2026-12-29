@@ -1,4 +1,5 @@
 // Gastos, cajas y dinero del equipo (spec docs/specs/gastos.md · migración 0038).
+import { useBorrador } from "./borrador.jsx";
 import { useState } from "react";
 import { useMC, Icon, Head, Chips, Seg, Err, Empty } from "./ui.jsx";
 import { T0, TODAY, MES, MESL, ROLES, money, fdate, frange } from "./util.js";
@@ -125,6 +126,11 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const [compra, setCompra] = useState([]);
   const [estadia, setEstadia] = useState(""); // 0048: para qué estadía es el gasto (opcional)
+  // Borrador (solo para anotar un gasto nuevo; el pago de un gasto fijo ya viene lleno).
+  const B = useBorrador(`gasto:${tipo}:${fijo || ""}`, { cur, amt, amt2, concept, cat, sub, fecha, origen, destino, compra, estadia }, {
+    restaurar: v => { setCur(v.cur); setAmt(v.amt); setAmt2(v.amt2); setConcept(v.concept); setCat(v.cat); setSub(v.sub); setFecha(v.fecha); setOrigen(v.origen); setDestino(v.destino); setCompra(v.compra || []); setEstadia(v.estadia || ""); },
+    vacio: v => !!fijo || (!String(v.amt).trim() && !v.concept.trim() && !(v.compra || []).length),
+    resumen: v => `un gasto${v.concept.trim() ? ` («${v.concept.trim().slice(0, 30)}»)` : ""}`, foto: true });
   const tasa = S.tasa?.usd || null, n = num(amt), n2 = num(amt2);
   const mon = cur === "VES" ? "Bs." : "$";
 
@@ -171,11 +177,11 @@ export function GastoSheet({ tipo = "gasto", para, fijo }) {
     const items = tipo === "gasto" ? filasCompra(compra) : [];
     const e2 = await act(async a => { const id = await (gf ? a.pagarGastoFijo({ ...p, gasto_fijo_id: gf.id, mes: fecha.slice(0, 7) }, foto) : items.length ? a.registrarCompra({ ...p, items }, foto) : a.registrarMovimiento(p, foto));
       if (estadia && !gf && tipo === "gasto" && id) { try { await a.marcarEstadia(id, estadia); } catch { /* el gasto ya quedó; la marca se puede poner luego */ } } return id; }, { gasto: "Gasto guardado", asignacion: "Dinero asignado", inyeccion: "Aporte registrado", cambio: "Cambio registrado", devolucion: "Devolución registrada" }[tipo]);
-    setBusy(false); if (e2) setErr(e2); else closeSheet(); };
+    setBusy(false); if (e2) setErr(e2); else { B.limpiar(); closeSheet(); } };
 
   const cajaBtn = (c, on, set) => <button key={c.id} type="button" className="gx-caja press" aria-pressed={on === c.id} onClick={() => set(c.id)}>
     <span>{cajaNombre(S, c)}</span>{(jefe || c.kind !== "casa") && <small>{enMon(c.cur, sal[c.id])}</small>}</button>;
-  return <form className="form" onSubmit={submit}>
+  return <form className="form" onSubmit={submit}>{!fijo && B.aviso}
     <div className="gx-amt">
       <span className="gx-q">{titulo}</span>
       <Seg value={cur} onChange={v => { setCur(v); setOrigen(""); setDestino(""); }} label="Moneda" options={[["USD", "Dólares"], ["VES", "Bolívares"]]} />

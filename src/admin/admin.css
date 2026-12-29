@@ -1059,3 +1059,10 @@ button.row:active,a.row:active{background:var(--fill)}
 html:has(.dock){overscroll-behavior-y:none}
 body:has(.sheet.open){overscroll-behavior:none}
 .vapp-btns button.vapp-peligro{color:#B3402F}
+/* Borradores automáticos */
+.borrador{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;margin:4px 0 14px;padding:14px;border-radius:16px;background:var(--accent-bg);color:var(--ink)}
+.borrador-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.55);color:var(--accent-ink)}
+.borrador-t b{display:block;font-size:15px;line-height:1.35}
+.borrador-t span{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+.borrador-b{grid-column:1 / -1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.borrador-b .btn{width:auto}

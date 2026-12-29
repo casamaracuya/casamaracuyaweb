@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import "./admin.css";
 import { api } from "../lib/api.js";
 import { useDispositivo, useAbrirAviso, VentanaApp, Campana } from "./avisos.jsx";
+import { descartarBorrador } from "./borrador.jsx";
 import { supabase, LINK_TYPE } from "../lib/supabase.js";
 import { Login, SetPassword, NoRole, NotConfigured, Splash } from "./Access.jsx";
 import { Tour, tourSeen } from "./Tour.jsx";
@@ -139,8 +140,9 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
     const marca = e => { if (e.target.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select")) sucio.current = true; };
     head.addEventListener("pointerdown", pd); head.addEventListener("pointermove", pm); head.addEventListener("pointerup", pu); head.addEventListener("pointercancel", pu);
     body.addEventListener("input", marca);
+    const sucia = () => { sucio.current = true; }; window.addEventListener("mc-hoja-sucia", sucia);
     return () => { head.removeEventListener("pointerdown", pd); head.removeEventListener("pointermove", pm); head.removeEventListener("pointerup", pu); head.removeEventListener("pointercancel", pu);
-      body.removeEventListener("input", marca); };
+      body.removeEventListener("input", marca); window.removeEventListener("mc-hoja-sucia", sucia); };
   }, []);
   const closeSheet = () => { sucio.current = false; setSalir(false); setSheetOpen(false); pila.current = []; setTimeout(() => setSheet(null), 450); lastFocus.current?.focus?.(); };
   // Cerrar a pedido de la persona (Cerrar, tocar fuera, Esc o bajar la hoja): si escribió algo, se pregunta antes.
@@ -207,7 +209,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
         <p id="salir-t" className="vapp-t">¿Salir sin guardar?</p>
         <p className="vapp-s">Lo que escribiste en esta hoja se pierde.</p>
         <div className="vapp-btns"><button type="button" className="press" autoFocus onClick={() => setSalir(false)}>Seguir aquí</button>
-          <button type="button" className="press vapp-peligro" onClick={closeSheet}>Salir sin guardar</button></div></div></div>}
+          <button type="button" className="press vapp-peligro" onClick={() => { descartarBorrador(); closeSheet(); }}>Salir sin guardar</button></div></div></div>}
       <div className={`scrim ${sheetOpen ? "open" : ""}`} onClick={pedirCerrar} />
       <section ref={sheetRef} className={`sheet ${sheetOpen ? "open" : ""} ${sheet?.type === "budget" ? "wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div className="sheet-drag" ref={dragRef}><div className="grabber" aria-hidden="true" />
