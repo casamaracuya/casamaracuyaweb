@@ -166,7 +166,7 @@ const real = {
     const avp = await supabase.from("avisos_preferencias").select("tipo, activo");
     S.avisosOff = avp.error ? null : avp.data.filter(x => !x.activo).map(x => x.tipo);
     const avd = await supabase.from("avisos_dispositivos").select("*");
-    S.dispositivos = avd.error ? [] : avd.data.map(x => ({ id: x.id, who: x.perfil_id, equipo: x.equipo, plat: x.plataforma, movil: x.movil, app: x.instalada, avisos: x.avisos, visto: ms(x.visto) }));
+    S.dispositivos = avd.error ? [] : avd.data.map(x => ({ id: x.id, who: x.perfil_id, equipo: x.equipo, plat: x.plataforma, movil: x.movil, app: x.instalada, avisos: x.avisos, visto: ms(x.visto), vistoApp: ms(x.visto_app) }));
     // 0047: el colchón mínimo del flujo de caja (solo lo leen Dirección y Administración). undefined = aún sin la migración.
     const af = await supabase.from("ajustes_finanzas").select("colchon_usd").limit(1);
     S.colchon = af.error ? undefined : (af.data?.[0]?.colchon_usd != null ? +af.data[0].colchon_usd : null);
