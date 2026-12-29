@@ -1050,3 +1050,11 @@ button.row:active,a.row:active{background:var(--fill)}
 .avs-vacio{display:grid;justify-items:center;text-align:center;gap:6px;padding:40px 24px}
 .avs-vacio b{font-size:16px;color:var(--ink)}
 .avs-vacio p{margin:0;font-size:14px;color:var(--ink2);max-width:28ch}
+/* Hoja: se baja con el dedo para cerrar; el panel no se recarga al jalar hacia abajo (los datos llegan solos). */
+.sheet-drag{flex:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.sheet-drag:active{cursor:grabbing}
+.sheet-drag .grabber{margin-top:0;padding-top:8px;height:13px;background:none;position:relative}
+.sheet-drag .grabber::before{content:"";position:absolute;left:0;right:0;top:8px;height:5px;border-radius:9px;background:var(--line2)}
+.sheet-body{overscroll-behavior:contain}
+html:has(.dock){overscroll-behavior-y:none}
+body:has(.sheet.open){overscroll-behavior:none}
