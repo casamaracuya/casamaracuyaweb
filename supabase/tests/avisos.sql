@@ -65,6 +65,11 @@ create function pg_temp.para(p_tipo text) returns text language sql as $$
 $$;
 
 -- ---------- Datos de prueba ----------
+-- La prueba no depende de lo que ya haya en producción (todo se deshace al final):
+-- configuración vacía, sin avisos en cola, sin teléfonos ni preferencias ni tareas pendientes reales.
+update avisos_config set url = null, vapid_publica = null, vapid_privada = null where id = 1;
+delete from avisos_suscripciones; delete from avisos_preferencias; delete from avisos_dispositivos;
+update tareas set hecha = true where not hecha;
 delete from avisos_cola;
 insert into avisos_suscripciones (perfil_id, endpoint, p256dh, auth)
   select id, 'https://push.prueba.invalid/' || rol, 'k', 'a' from usuarios where rol <> 'sinrol';
