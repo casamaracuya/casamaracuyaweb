@@ -1058,3 +1058,4 @@ button.row:active,a.row:active{background:var(--fill)}
 .sheet-body{overscroll-behavior:contain}
 html:has(.dock){overscroll-behavior-y:none}
 body:has(.sheet.open){overscroll-behavior:none}
+.vapp-btns button.vapp-peligro{color:#B3402F}

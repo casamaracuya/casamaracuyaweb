@@ -87,7 +87,8 @@ select pg_temp.probar('…ya no queda tarea de saldo pendiente', 'direccion', $q
 select pg_temp.probar('…y la reserva está pagada completa', 'direccion', $q$select count(*) from reservas where id = (select a from ids) and pagado = 1000$q$, 'hay');
 
 -- ---------- 2. Varios pagos a la vez ----------
-select pg_temp.probar('Reserva con 3 pagos a la vez (sin cotización, con motivo)', 'direccion', $q$
+-- 0056: si lo registra Dirección ya no queda en espera; esta prueba de aprobación la hace Recepción.
+select pg_temp.probar('Reserva con 3 pagos a la vez (sin cotización, con motivo)', 'recepcion', $q$
   select count(*) from (select crear_reserva_pagada((select b from ids), jsonb_build_object('nombre','Prueba 0035 B','telefono','+58 400 222 0035',
     'plan','plena','personas',4,'llegada','2099-06-10','salida','2099-06-12','total',1200,'motivo','Precio especial de prueba',
     'pagos', jsonb_build_array(
