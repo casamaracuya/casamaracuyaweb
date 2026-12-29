@@ -7,6 +7,7 @@ import { CuentaSheet, CuentaNuevaSheet, PagarCuentaSheet, ProveedoresSheet, Prov
 import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Pill, ResRow, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { AvisosPerfil, AvisosSheet } from "./avisos.jsx";
+import { useBorrador } from "./borrador.jsx";
 import { BloqueExtras, ExtraSheet, PrecioExtraSheet, faltaExtras, money as moneyX } from "./extras.jsx";
 import { LocCard, PayRow, PaySheet, CobrarExtrasSheet, PaidSheet, ApprovalSheet, HistorySheet, CupoBox, Dupes, Chat } from "./cobros.jsx";
 import { TODAY, ROLES, AREAS, AREAS_NUEVAS, AREA_C, AMBITOS, NIVEL, can, FLOW, STATE, SOLICITUD, ARCHIVO, cupo, ocupadas, CERRAR_D, horasDesde, ultimaActividad, pideSeguimiento, STATE_SHORT, PLAN, MESL, addDays, day, fdate, frange, money, ago, left, nights, initials, parse, nextBirthday, birthdaysIn, anchoMonto, ROOM_ST, ROOM_LB, REVISA, quienCuando } from "./util.js";
@@ -606,6 +607,9 @@ export function NewResSheet({ date }) {
   const din = date || day(7);
   const [f, setF] = useState({ name: "", phone: "", plan: "esencial", in: din, out: addDays(din, 2), people: 4, pet: false, channel: "WhatsApp", notes: "" });
   const [err, setErr] = useState("");
+  const B = useBorrador("newRes", f, { restaurar: v => setF(x => ({ ...x, ...v })),
+    vacio: v => !v.name.trim() && v.phone.replace(/\D/g, "").length < 4 && !v.notes.trim(),
+    resumen: v => `una solicitud${v.name.trim() ? ` de ${v.name.trim().split(" ")[0]}` : ""}${v.in && v.out ? `, ${frange(v.in, v.out)}` : ""}` });
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const known = findGuest(S, f.phone); const kg = known && S.guests[known];
   const submit = async e => {
@@ -614,9 +618,9 @@ export function NewResSheet({ date }) {
     if (!f.in || !f.out) return setErr("Elige la fecha de llegada y la de salida.");
     if (f.out <= f.in) return setErr("La salida tiene que ser después de la llegada.");
     let newId; const er = await act(async a => { newId = await a.crearReserva({ ...f, name: f.name.trim() || kg.name, guestId: known }); }, kg ? `Solicitud anotada en la ficha de ${kg.name}` : "Solicitud anotada");
-    if (er) setErr(er); else if (newId) openSheet("res", { id: newId });
+    if (er) setErr(er); else { B.limpiar(); if (newId) openSheet("res", { id: newId }); }
   };
-  return <form className="form" onSubmit={submit}>
+  return <form className="form" onSubmit={submit}>{B.aviso}
     <p className="sec-f" style={{ padding: "4px 4px 0" }}>Para anotar a alguien que escribió por WhatsApp o Instagram. Queda en Solicitudes hasta que pague.</p>
     <section className="sec"><div className="group">
       <div className="row"><label className="k" htmlFor="nrName">Nombre</label><input id="nrName" className="field-in" placeholder="Nombre del huésped" value={f.name} onChange={e => set("name", e.target.value)} autoComplete="off" /></div>

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useMC, Icon, Seg, Chips, Switch, Err, KV, copy } from "./ui.jsx";
 import { TODAY, PLAN, METODOS, METODO_MONEDA, SOLICITUD, cupo, ocupadas, addDays, diff, day, fdate, frange, money, ago, nights, anchoMonto, normCot, cotCorto } from "./util.js";
 import { findGuest, leerFotoComprobante } from "../lib/api.js";
+import { useBorrador } from "./borrador.jsx";
 import { debeExtras, pagadoExtras, money as moneyX } from "./extras.jsx";
 import RangoFechas from "../lib/RangoFechas.jsx";
 import Telefono from "../lib/Telefono.jsx";
@@ -82,7 +83,7 @@ function useQuote(ctx, totIn, after) {
       <textarea id="payWhy" className="field-full" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: se sumaron 2 personas y el cliente ya pagó la diferencia" />
       <p className="ap-foot"><Icon n={jefe ? "check" : "clock"} c="s" />{jefe ? "Se registra al guardar y el motivo queda anotado en el pago." : "El pago queda en espera hasta que Administración lo apruebe."}</p></div>}
   </section>;
-  return { view, q, tot, diffs, show, reason, jefe, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
+  return { view, q, tot, diffs, show, reason, jefe, rawCode: code, setCode, setReason, code: q ? q.code : normCot(code), locked: ok && qTotal != null };
 }
 
 // 0035: uno o varios pagos a la vez (por ejemplo 4 transferencias), cada uno con su método, monto,
@@ -214,7 +215,10 @@ function usePay(tot, before, opens, llegada) {
       </div>; })}
     {items.length < 20 && <button type="button" className="btn plain press add-pay" onClick={() => setItems(xs => [...xs, nuevo()])}><Icon n="plus" w="b" />Agregar otro pago</button>}
   </>;
-  return { summary, fields, check, payloads, files, confirms, completes, falta, after, pct, count: items.length };
+  // Para el borrador: los pagos sin fotos ni lecturas, y cómo ponerlos de nuevo.
+  const borrador = items.map(({ k, file, preview, lectura, ...r }) => r); // eslint-disable-line no-unused-vars
+  const restaurar = xs => Array.isArray(xs) && xs.length && setItems(xs.map(x => ({ ...nuevo(), ...x, file: null, preview: "" })));
+  return { summary, fields, check, payloads, files, confirms, completes, falta, after, pct, count: items.length, borrador, restaurar };
 }
 
 // Después de confirmar: el comprobante sale solo por correo y se avisa el código.
@@ -328,6 +332,10 @@ export function PaySheet({ id }) {
   const Q = useQuote({ plan: r.plan, in: r.in, out: r.out, people: r.people, quoteId: r.quoteId }, totIn, afterAmt);
   const tot = Q.tot;
   const P = usePay(tot, r.paid || 0, ["nueva","conversacion","pre"].includes(r.state), r.in);
+  const B = useBorrador(`pay:${r.id}`, { total, concept, pagos: P.borrador, cot: Q.rawCode, motivo: Q.reason }, {
+    restaurar: v => { setTotal(v.total); setConcept(v.concept); P.restaurar(v.pagos); if (v.cot) Q.setCode(v.cot); if (v.motivo) Q.setReason(v.motivo); },
+    vacio: v => !v.motivo.trim() && v.pagos.every(x => !String(x.amt).trim() && !x.ref.trim()),
+    resumen: () => `un pago de ${g.name ? g.name.split(" ")[0] : "esta reserva"}`, foto: true });
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
   const submit = async e => {
@@ -339,12 +347,13 @@ export function PaySheet({ id }) {
     const er = await act(async a => { const paths = []; for (const f of P.files) paths.push(await a.subirComprobante(r.id, f));
       for (const pg of P.payloads(paths)) { res = await a.registrarPago(r.id, { ...pg, total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: concept.trim() }); if (res?.pendiente) pend++; } }, null);
     if (er) { setBusy(false); return setErr(er); }
+    B.limpiar();
     if (pend) toast(pend > 1 ? `${pend} pagos enviados a Administración: quedan en espera de aprobación` : "Enviado a Administración. El pago queda en espera de aprobación");
     else if (res?.confirmada) await afterConfirm(act, toast, r.id, res);
     else { await act(a => a.enviarComprobante(r.id), null, { quiet: true }); toast(res?.falta > 0 ? `Pago registrado. Falta ${money(res.falta)}` : "Pago registrado: la reserva quedó pagada completa"); }
     setBusy(false); openSheet("res", { id: r.id });
   };
-  return <form className="form" onSubmit={submit}>    <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">{frange(r.in, r.out)} · {nights(r)} noches · {r.people} personas</div></div></div>
+  return <form className="form" onSubmit={submit}>{B.aviso}    <div className="res-hero" style={{ paddingBottom: 6 }}><div><h3>{g.name}</h3><div className="st">{frange(r.in, r.out)} · {nights(r)} noches · {r.people} personas</div></div></div>
     {Q.view}
     <section className="sec"><div className="sec-h">Para el comprobante del huésped</div><div className="group">
       <div className="row"><label className="k" htmlFor="payTot">Total de la estadía</label><span className="pre">$</span><input id="payTot" style={anchoMonto(Q.locked ? String(tot) : total)} className="field-in money" inputMode="decimal" placeholder="0" value={Q.locked ? String(tot) : total} disabled={Q.locked} onChange={e => setTotal(e.target.value)} /></div>
@@ -408,6 +417,10 @@ export function PaidSheet({ date }) {
   const P = usePay(tot, 0, true, f.in);
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
+  const B = useBorrador("paid", { f, pagos: P.borrador, cot: Q.rawCode, motivo: Q.reason }, {
+    restaurar: v => { setF(x => ({ ...x, ...v.f })); P.restaurar(v.pagos); if (v.cot) Q.setCode(v.cot); if (v.motivo) Q.setReason(v.motivo); },
+    vacio: v => !v.f.name.trim() && v.f.phone.replace(/\D/g, "").length < 4 && !v.f.notes.trim() && !v.f.email.trim() && !v.cot && !v.motivo.trim() && v.pagos.every(x => !String(x.amt).trim() && !x.ref.trim()),
+    resumen: v => `una reserva${v.f.name.trim() ? ` de ${v.f.name.trim().split(" ")[0]}` : ""}${v.f.in && v.f.out ? `, ${frange(v.f.in, v.f.out)}` : ""}`, foto: true });
   // Con una cotización encontrada, la estadía queda fija (se ve, no se edita) salvo que se toque «Modificar».
   const [editar, setEditar] = useState(false);
   const deCot = !!Q.q && !!Q.q.in && Q.locked && !editar;
@@ -431,13 +444,14 @@ export function PaidSheet({ date }) {
       res = await a.crearReservaPagada(id, { nombre: f.name.trim() || kg.name, telefono: f.phone, email: f.email.trim(), idioma: f.lang, plan: f.plan, personas: f.people, mascota: f.pet,
         llegada: f.in, salida: f.out, canal: f.channel, notas: f.notes, pagos: P.payloads(paths), total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: `${n} ${n === 1 ? "noche" : "noches"} · ${PLAN[f.plan].name} · ${f.people} personas` }); }, null);
     if (er) { setBusy(false); return setErr(er); }
+    B.limpiar();
     // Los bebés que no pagan (0022). Si la base aún no tiene la 0022, no se anotan pero la reserva queda igual.
     if (f.babies > 0) await act(a => a.fijarBebes(id, f.babies), null, { quiet: true });
     if (res?.pendientes > 0 && !res?.confirmada) toast("Reserva anotada. El pago queda en espera de que Administración lo apruebe");
     else await afterConfirm(act, toast, id, res);
     setBusy(false); openSheet("res", { id });
   };
-  return <form className="form" onSubmit={submit}>    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
+  return <form className="form" onSubmit={submit}>{B.aviso}    <p className="sec-f" style={{ padding: "4px 4px 0" }}>Cuando el cliente ya acordó y abonó (lo normal es el 70 %). Al guardar, la reserva queda confirmada con su código CM- y el saldo pendiente queda anotado. Si todavía está preguntando, eso se maneja en Solicitudes.</p>
     {Q.view}
     <p className="sec-f">¿Tiene cotización? Escribe el código y se llenan solos el nombre, las fechas, las personas y el total.</p>
     <section className="sec"><div className="sec-h">Cliente</div><div className="group">
