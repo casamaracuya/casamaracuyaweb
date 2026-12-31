@@ -111,7 +111,7 @@ function Shell({ S, role, setRole, me, setMe, reload }) {
     else if (sheet) { const top = pila.current[pila.current.length - 1];
       if (igual(top, { type, props })) pila.current = pila.current.slice(0, -1); else if (!igual(sheet, { type, props })) pila.current = [...pila.current, { type: sheet.type, props: sheet.props }]; }
     sucio.current = false; setSheet({ type, props, k: Date.now() }); setSheetOpen(true); };
-  const volver = () => { const top = pila.current[pila.current.length - 1]; if (!top) return; pila.current = pila.current.slice(0, -1); setSheet({ ...top, k: Date.now() }); };
+  const volver = () => { sucio.current = false; const top = pila.current[pila.current.length - 1]; if (!top) return; pila.current = pila.current.slice(0, -1); setSheet({ ...top, k: Date.now() }); };
   // 0052: anotar este teléfono, abrir lo que avisa un aviso tocado (?res=…) y los avisos con el panel abierto.
   useDispositivo(S, me);
   useAbrirAviso(nav);
