@@ -69,11 +69,11 @@ b{font-weight:700;color:var(--ink)}
 .key div{margin:0}
 
 /* Normas */
-.rules-title{display:flex;align-items:end;justify-content:space-between;gap:8mm;padding-bottom:5mm;margin-bottom:2mm}
+.rules-title{display:flex;align-items:end;justify-content:space-between;gap:8mm;padding-bottom:5mm;margin-bottom:2mm;break-inside:avoid;break-after:avoid}
 .rules-title h2{font-size:26pt;max-width:22ch}
 .rules-title img{width:30mm;height:auto}
 .part{margin-top:9mm}
-.part-head{display:grid;grid-template-columns:16mm 1fr;gap:4mm;align-items:end;padding:5mm 6mm;border-radius:5mm;background:var(--arena-seca);break-after:avoid}
+.part-head{display:grid;grid-template-columns:16mm 1fr;gap:4mm;align-items:end;padding:5mm 6mm;border-radius:5mm;background:var(--arena-seca);break-inside:avoid;page-break-inside:avoid;break-after:avoid;page-break-after:avoid}
 .part:nth-of-type(2) .part-head{background:var(--laguna)}
 .part:nth-of-type(3) .part-head{background:#ECEEDC}
 .roman{font-family:var(--f-display);font-size:30pt;line-height:.85;color:var(--arena-adicora)}
