@@ -338,17 +338,19 @@ export function PaySheet({ id }) {
     resumen: () => `un pago de ${g.name ? g.name.split(" ")[0] : "esta reserva"}`, foto: true });
   useEffect(() => { setAfterAmt(P.after); }, [P.after]);
   const pend = Q.diffs.length > 0;
-  const submit = async e => {
+  // Si algo falla de forma inesperada, se muestra el error en vez de quedarse sin hacer nada.
+  const submit = e => { e.preventDefault(); guardar(e).catch(x => { setBusy(false); setErr(`No se pudo guardar (${x?.message || x}). Mándale una captura de esto a Daniel.`); }); };
+  const guardar = async e => {
     e.preventDefault(); setErr("");
     const bad = P.check(); if (bad) return setErr(bad);
     if (pend && Q.reason.trim().length < 5) return setErr(Q.jefe ? "No coincide con la cotización: escribe el motivo (por ejemplo, reserva de diciembre con el precio de entonces)." : "El cobro no coincide con la cotización: escribe el motivo para pedir la aprobación.");
     setBusy(true); let res = null;
-    let pend = 0;
+    let enEspera = 0;   // cuántos pagos quedaron esperando aprobación (no confundir con «pend» de arriba)
     const er = await act(async a => { const paths = []; for (const f of P.files) paths.push(await a.subirComprobante(r.id, f));
-      for (const pg of P.payloads(paths)) { res = await a.registrarPago(r.id, { ...pg, total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: concept.trim() }); if (res?.pendiente) pend++; } }, null);
+      for (const pg of P.payloads(paths)) { res = await a.registrarPago(r.id, { ...pg, total: Q.locked ? null : tot, cotizacion: Q.code, motivo: Q.reason.trim(), concepto: concept.trim() }); if (res?.pendiente) enEspera++; } }, null);
     if (er) { setBusy(false); return setErr(er); }
     B.limpiar();
-    if (pend) toast(pend > 1 ? `${pend} pagos enviados a Administración: quedan en espera de aprobación` : "Enviado a Administración. El pago queda en espera de aprobación");
+    if (enEspera) toast(enEspera > 1 ? `${enEspera} pagos enviados a Administración: quedan en espera de aprobación` : "Enviado a Administración. El pago queda en espera de aprobación");
     else if (res?.confirmada) await afterConfirm(act, toast, r.id, res);
     else { await act(a => a.enviarComprobante(r.id), null, { quiet: true }); toast(res?.falta > 0 ? `Pago registrado. Falta ${money(res.falta)}` : "Pago registrado: la reserva quedó pagada completa"); }
     setBusy(false); openSheet("res", { id: r.id });
@@ -372,7 +374,9 @@ export function CobrarExtrasSheet({ id }) {
   const debe = debeExtras(S, r.id), antes = pagadoExtras(S, r.id);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const P = usePay(debe, antes, false, null);
-  const submit = async e => {
+  // Si algo falla de forma inesperada, se muestra el error en vez de quedarse sin hacer nada.
+  const submit = e => { e.preventDefault(); guardar(e).catch(x => { setBusy(false); setErr(`No se pudo guardar (${x?.message || x}). Mándale una captura de esto a Daniel.`); }); };
+  const guardar = async e => {
     e.preventDefault(); setErr("");
     const bad = P.check(); if (bad) return setErr(bad);
     setBusy(true); let queda = null;
@@ -431,7 +435,9 @@ export function PaidSheet({ date }) {
     setF(x => ({ ...x, name: x.name.trim() ? x.name : q.name, ...(q.in ? { in: q.in, out: q.out } : {}), ...(q.people ? { people: q.people } : {}),
       babies: q.babies || 0, ...(planes.length === 1 ? { plan: planes[0] } : {}) }));
     toast(planes.length > 1 ? `Datos de ${q.code} listos. Elige Esencial o Plena` : `Datos de ${q.code} listos`); }, [Q.q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const submit = async e => {
+  // Si algo falla de forma inesperada, se muestra el error en vez de quedarse sin hacer nada.
+  const submit = e => { e.preventDefault(); guardar(e).catch(x => { setBusy(false); setErr(`No se pudo guardar (${x?.message || x}). Mándale una captura de esto a Daniel.`); }); };
+  const guardar = async e => {
     e.preventDefault(); setErr("");
     if (!f.name.trim() && !kg) return setErr("Escribe el nombre del cliente.");
     if (f.phone.replace(/\D/g, "").length < 7) return setErr("Escribe el WhatsApp del cliente.");
