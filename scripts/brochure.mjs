@@ -44,8 +44,8 @@ const logo = n => pathToFileURL(path.join(ROOT, "public", "logo", n)).href;
 // [precio base hasta 6 personas, cada persona adicional]. Máximo 12 huéspedes.
 const PRECIOS = {
   base: 6, max: 12,
-  esencial: { weekend: [720, 80], midweek: [520, 60] },
-  plena: { weekend: [920, 120], midweek: [680, 100] }
+  esencial: { weekend: [740, 90], midweek: [520, 60] },
+  plena: { weekend: [980, 130], midweek: [780, 100] }
 };
 // Los mismos precios con un aumento en %, redondeados al dólar.
 // «extra» fija a mano la persona adicional de una versión: { esencial: { weekend: 138 }, ... }.
