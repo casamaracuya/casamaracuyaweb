@@ -35,6 +35,10 @@ export const NORMAS = {
           "La capacidad máxima de la casa es de 12 personas.",
           "Por razones de espacio y confort, no se permiten camas adicionales de ningún tipo.",
           "Está estrictamente prohibido que pernocten en la propiedad personas que no hayan sido registradas en el grupo inicial."]],
+        ["Eventos y visitas", [
+          "<b>Sin eventos ni reuniones:</b> Casa Maracuyá está pensada para el descanso y la privacidad de tu grupo, por lo que no se permiten eventos ni reuniones con personas no registradas.",
+          "<b>Solo huéspedes confirmados:</b> la ocupación está limitada estrictamente a las personas confirmadas en la reserva.",
+          "<b>Visitas puntuales:</b> si deseas recibir a algún visitante, te pedimos avisarnos con anticipación y respetar el protocolo y horario de visitas establecido. Las visitas no incluyen pernocta ni el uso libre de las áreas de la casa sin autorización previa."]],
         ["Reserva del derecho de admisión", [
           "Casa Maracuyá se reserva el derecho de admisión y permanencia en la propiedad en caso de incumplimiento de las normas de convivencia o seguridad."]]
       ] },
@@ -111,6 +115,10 @@ export const NORMAS = {
           "The house's maximum capacity is 12 guests.",
           "For reasons of space and comfort, no extra beds of any kind are allowed.",
           "Anyone not registered in the original group is strictly not allowed to stay overnight on the property."]],
+        ["Events and visitors", [
+          "<b>No events or gatherings:</b> Casa Maracuyá is designed for your group's rest and privacy, so events and gatherings with unregistered guests are not allowed.",
+          "<b>Confirmed guests only:</b> occupancy is strictly limited to the guests confirmed in your booking.",
+          "<b>Occasional visitors:</b> if you'd like to receive a visitor, please let us know in advance and follow our visitor protocol and hours. Visits do not include overnight stays or free use of house areas without prior approval."]],
         ["Right of admission", [
           "Casa Maracuyá reserves the right of admission and to remain on the property if the rules of conduct or safety are not followed."]]
       ] },

@@ -69,18 +69,18 @@ b{font-weight:700;color:var(--ink)}
 .key div{margin:0}
 
 /* Normas */
-.rules-title{display:flex;align-items:end;justify-content:space-between;gap:8mm;padding-bottom:5mm;margin-bottom:2mm;break-inside:avoid;break-after:avoid}
+.rules-title{display:flex;align-items:end;justify-content:space-between;gap:8mm;padding-bottom:3.5mm;margin-bottom:1mm;break-inside:avoid;break-after:avoid}
 .rules-title h2{font-size:26pt;max-width:22ch}
 .rules-title img{width:30mm;height:auto}
-.part{margin-top:9mm}
-.part-head{display:grid;grid-template-columns:16mm 1fr;gap:4mm;align-items:end;padding:5mm 6mm;border-radius:5mm;background:var(--arena-seca);break-inside:avoid;page-break-inside:avoid;break-after:avoid;page-break-after:avoid}
+.part{margin-top:6.5mm}
+.part-head{display:grid;grid-template-columns:16mm 1fr;gap:4mm;align-items:end;padding:4.2mm 6mm;border-radius:5mm;background:var(--arena-seca);break-inside:avoid;page-break-inside:avoid;break-after:avoid;page-break-after:avoid}
 .part:nth-of-type(2) .part-head{background:var(--laguna)}
 .part:nth-of-type(3) .part-head{background:#ECEEDC}
 .roman{font-family:var(--f-display);font-size:30pt;line-height:.85;color:var(--arena-adicora)}
 .part:nth-of-type(2) .roman{color:var(--melon)}
 .part-head h3{font-size:17pt}
 .part-head .eyebrow{margin-top:1.5mm}
-.rule{display:grid;grid-template-columns:16mm 1fr;gap:4mm;padding:4.5mm 6mm;border-bottom:1px solid var(--line);break-inside:avoid}
+.rule{display:grid;grid-template-columns:16mm 1fr;gap:4mm;padding:3.2mm 6mm;border-bottom:1px solid var(--line);break-inside:avoid}
 .rule:last-child{border-bottom:0}
 .rule .n{font-variant-numeric:lining-nums;font-family:var(--f-display);font-style:italic;font-size:17pt;line-height:1;color:var(--accent)}
 .rule h4{font-family:var(--f-display);font-weight:600;font-size:13pt;line-height:1.15;margin:0 0 1.5mm}
@@ -90,7 +90,7 @@ b{font-weight:700;color:var(--ink)}
 .rule li::before{content:"";position:absolute;left:.5mm;top:.62em;width:1.6mm;height:1.6mm;border-radius:50%;background:var(--accent)}
 
 /* Cierre */
-.closing{margin-top:10mm;padding:9mm 10mm;border-radius:5mm;background:var(--nocturna);color:var(--arena-seca);display:grid;grid-template-columns:auto 1fr;gap:6mm 10mm;align-items:center;break-inside:avoid}
+.closing{margin-top:6mm;padding:7mm 10mm;border-radius:5mm;background:var(--nocturna);color:var(--arena-seca);display:grid;grid-template-columns:auto 1fr;gap:5mm 10mm;align-items:center;break-inside:avoid}
 .closing img{width:42mm;height:auto}
 .closing .motto{font-family:var(--f-display);font-style:italic;font-size:17pt;line-height:1.2}
 .closing .thanks{margin-top:2mm;color:var(--aguacate);font-size:9pt}
